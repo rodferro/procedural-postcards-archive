@@ -593,8 +593,8 @@ else{
     if(!AC||(AC.state!=='running'&&!OFF))return;aAcc+=dt;if(aAcc<.1)return;const step=aAcc;aAcc=0;const t=AC.currentTime;
     M.master.gain.setTargetAtTime(soundOn?(volIn.value/100)*1.5:0,t,.4);
     const w=Math.max(0,wind);
-    const wf=winter?1+cur.rain*.9:1;
-    for(const v of M.wind){v.g.gain.setTargetAtTime((.04+.14*w*w)*wf,t,.7);v.bp.frequency.setTargetAtTime((200+380*w+Math.random()*40)*(winter?.72:1),t,.9);}
+    const wf=winter?1+cur.rain*.5:1;
+    for(const v of M.wind){v.g.gain.setTargetAtTime((.04+.14*w*w)*wf,t,.7);v.bp.frequency.setTargetAtTime((200+380*w+Math.random()*40)*(winter?1.15:1),t,.9);}
     for(const g of M.rain)g.gain.setTargetAtTime(winter?0:.3*Math.pow(cur.rain,1.3),t,.8);
     M.water.gain.setTargetAtTime(.05*(1-cur.rain*.6)*(winter?.35:1),t,1);M.slosh.gain.setTargetAtTime(.012*(1-cur.rain*.7),t,1);
     const calm=(1-cur.rain)*(1-cur.dark*.8);
