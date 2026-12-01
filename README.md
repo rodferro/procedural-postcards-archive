@@ -17,7 +17,7 @@ Open `index.html` in a browser (or `python3 -m http.server` and visit localhost:
 - Winter season (`#seed1234-winter` or the Season menu): snow-laden pines, snowy hills and banks, a partly frozen lake, snowfall and blizzards instead of rain and storms, and a log cabin whose window glows at dusk with smoke drifting from the chimney
 - Pixel-art look: low-res render (~62k pixels), per-channel quantization with 4×4 Bayer dithering
 
-- Procedural nature audio (Web Audio, no samples; press **Sound**): wind bands that follow the gusts, lake lapping, rain hiss plus drop ticks, thunder after lightning (near or far), a dawn bird chorus from four synthesized call types, night crickets, the odd fish plop; in winter, muffled wind and a crackling fire by the cabin (soft roar, hiss, crackles and pops)
+- Procedural nature audio (Web Audio, no samples; press **Sound**): wind bands that follow the gusts, lake lapping, rain hiss plus drop ticks, thunder after lightning (near or far), a dawn bird chorus from four synthesized call types, night crickets, the odd fish plop; in winter, muffled wind and a crackling fire by the cabin (soft breathing hiss, crackles and pops). A **Sound mixer** sets each element's level (0–200%) and remembers it in your browser
 
 ## Export a video
 
