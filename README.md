@@ -39,38 +39,41 @@ Then, with the venv active:
 ```sh
 cd tools
 # video, 30 fps, 320×180 upscaled 8× to 2560×1440 (split into frame ranges to render in parallel)
-python3 render_segment.py 0 9000 seg0.mp4
-python3 render_segment.py 9000 18000 seg1.mp4
+python3 render_segment.py 0 9000 --name demo
+python3 render_segment.py 9000 18000 --name demo
 # audio (44.1 kHz stereo WAV)
-python3 render_audio.py
+python3 render_audio.py --name demo
 # join and mux (the fade-out starts 4 s before the end: st = duration - 4)
-printf "file 'seg0.mp4'\nfile 'seg1.mp4'\n" > list.txt
+cd ../renders/demo
 ffmpeg -f concat -safe 0 -i list.txt -i audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k \
-  -af "loudnorm=I=-22:LRA=8:TP=-2,afade=t=in:d=3,afade=t=out:st=596:d=4" -ar 48000 -movflags +faststart -shortest out.mp4
+  -af "loudnorm=I=-22:LRA=8:TP=-2,afade=t=in:d=3,afade=t=out:st=596:d=4" -ar 48000 -movflags +faststart -shortest ../demo.mp4
 ```
+
+Everything a render produces goes into `renders/<name>/` (gitignored): segments named by frame range (`seg000000-009000.mp4`), `audio.wav`, a `.log` for each run, and `list.txt`, which every finished segment rewrites to list all finished segments in order for ffmpeg's concat demuxer (it warns about gaps or overlaps). `scene.txt` records the scene options, and a run whose options differ from it stops instead of mixing in. Without `--name`, the folder is named from the seed, season, duration and a hash of the scene options. Segments are written as `.part` and renamed when complete. An explicit output path (`render_segment.py 0 9000 out.mp4`, `render_audio.py --out x.wav`) skips the folder.
 
 Both scripts take the same scene options, which must match across every segment and the audio: `--seed` (default 1187), `--duration` in seconds (default 600; frames run up to duration × 30), `--winter` for the winter cabin, `--plan` with the weather as JSON `[fraction, state]` steps (`clear`, `cloudy`, `rain`, `storm`, `flurries`), and `--tod-start` / `--tod-span` for the time of day at the first frame (0..1 of a day; 0.25 is sunrise, 0.75 sunset; default 0.19) and the fraction of a day the whole video covers (default 1). For example:
 
 ```sh
 SCENE=(--seed 1187 --winter --plan '[[0,"clear"],[0.2,"flurries"],[0.35,"storm"],[0.5,"cloudy"],[0.6,"clear"]]')
-python3 render_segment.py 0 9000 seg0.mp4 "${SCENE[@]}"
+python3 render_segment.py 0 9000 "${SCENE[@]}"
 python3 render_audio.py "${SCENE[@]}"
 ```
 
-The scripts stop with an error if the page throws or ffmpeg fails. `render_audio.py --out` picks the WAV name.
+The scripts stop with an error if the page throws or ffmpeg fails.
 
 ### Portrait Shorts
 
-`render_segment.py --size WxH --scale N` sets the canvas and the nearest-neighbor upscale (default `320x180` × 8). A portrait canvas gets the page's portrait layout, which on its own shows only the left part of the world. `--pan X` slides the distant scenery (mountains, hills, shoreline pines, clouds, stars, sun, moon, glitter path, and their reflections) left by X screen heights, and `--world-aspect 1.7778` makes the sun and moon follow the 16:9 episode's path, so the window shows the same sky and lighting as the episode. The foreground (cabin, smoke, framing pines, snow) stays put. Both default to 0, which renders exactly as before.
+`render_segment.py --size WxH --scale N` sets the canvas and the nearest-neighbor upscale (default `320x180` × 8; other sizes get a suffix such as `seg009900-011100-180x320x6.mp4` and their own `list-180x320x6.txt`). A portrait canvas gets the page's portrait layout, which on its own shows only the left part of the world. `--pan X` slides the distant scenery (mountains, hills, shoreline pines, clouds, stars, sun, moon, glitter path, and their reflections) left by X screen heights, and `--world-aspect 1.7778` makes the sun and moon follow the 16:9 episode's path, so the window shows the same sky and lighting as the episode. The foreground (cabin, smoke, framing pines, snow) stays put. Both default to 0, which renders exactly as before.
 
-The Short for Procedural Postcards #2 (5:30–6:10 of the episode, 1080×1920, 30 fps; the peak sits at world x ≈ 0.739, centered by `--pan 0.46`) was made with, from `tools/`:
+The Short for Procedural Postcards #2 (5:30–6:10 of the episode, 1080×1920, 30 fps; the peak sits at world x ≈ 0.739, centered by `--pan 0.46`) was made with, from `tools/` (it needs its own `--name`, since `--pan` makes it a different scene from the episode's):
 
 ```sh
-SCENE=(--seed 1187 --duration 600 --winter --plan '[[0,"clear"],[0.16,"cloudy"],[0.24,"rain"],[0.30,"storm"],[0.36,"rain"],[0.42,"cloudy"],[0.48,"clear"],[0.72,"flurries"]]')
-python3 render_segment.py 9900 11100 short.mp4 "${SCENE[@]}" --size 180x320 --scale 6 --pan 0.46 --world-aspect 1.7778
+SCENE=(--name ep02-short --seed 1187 --duration 600 --winter --plan '[[0,"clear"],[0.16,"cloudy"],[0.24,"rain"],[0.30,"storm"],[0.36,"rain"],[0.42,"cloudy"],[0.48,"clear"],[0.72,"flurries"]]' --pan 0.46 --world-aspect 1.7778)
+python3 render_segment.py 9900 11100 "${SCENE[@]}" --size 180x320 --scale 6
 python3 render_audio.py "${SCENE[@]}"   # the full day's audio, the same as the episode's
-ffmpeg -i short.mp4 -ss 330 -t 40 -i audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k \
-  -af "loudnorm=I=-22:LRA=8:TP=-2,afade=t=in:d=1,afade=t=out:st=38.5:d=1.5" -ar 48000 -movflags +faststart -shortest procedural-postcards-02-short.mp4
+cd ../renders/ep02-short
+ffmpeg -i seg009900-011100-180x320x6.mp4 -ss 330 -t 40 -i audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k \
+  -af "loudnorm=I=-22:LRA=8:TP=-2,afade=t=in:d=1,afade=t=out:st=38.5:d=1.5" -ar 48000 -movflags +faststart -shortest ../procedural-postcards-02-short.mp4
 ```
 
 ### Extended edition: Winter Cabin Night (1 hour)
@@ -78,12 +81,12 @@ ffmpeg -i short.mp4 -ss 330 -t 40 -i audio.wav -map 0:v -map 1:a -c:v copy -c:a 
 Procedural Postcards #2, extended: seed 1187, winter, 3600 s, 30 fps, 2560×1440, from 16:48 to 06:43 scene time. Rendered from `tools/` in 9 parallel segments (12–18 min each on a 10-core Mac); the audio renders in a single pass (about 2 min, 1.1 GB peak):
 
 ```sh
-SCENE=(--seed 1187 --duration 3600 --winter --tod-start 0.70 --tod-span 0.58 --plan '[[0,"clear"],[0.10,"cloudy"],[0.14,"rain"],[0.20,"storm"],[0.26,"rain"],[0.40,"flurries"],[0.60,"clear"],[0.75,"flurries"],[0.90,"clear"]]')
-for i in 0 1 2 3 4 5 6 7 8; do python3 render_segment.py $((i*12000)) $((i*12000+12000)) seg$i.mp4 "${SCENE[@]}" & done; wait
+SCENE=(--name ep02-long --seed 1187 --duration 3600 --winter --tod-start 0.70 --tod-span 0.58 --plan '[[0,"clear"],[0.10,"cloudy"],[0.14,"rain"],[0.20,"storm"],[0.26,"rain"],[0.40,"flurries"],[0.60,"clear"],[0.75,"flurries"],[0.90,"clear"]]')
+for i in 0 1 2 3 4 5 6 7 8; do python3 render_segment.py $((i*12000)) $((i*12000+12000)) "${SCENE[@]}" & done; wait
 python3 render_audio.py "${SCENE[@]}"
-for i in 0 1 2 3 4 5 6 7 8; do echo "file 'seg$i.mp4'"; done > list.txt
+cd ../renders/ep02-long
 ffmpeg -f concat -safe 0 -i list.txt -i audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k \
-  -af "loudnorm=I=-22:LRA=8:TP=-2,afade=t=in:d=3,afade=t=out:st=3594:d=6" -ar 48000 -movflags +faststart -shortest procedural-postcards-02-long-winter-night.mp4
+  -af "loudnorm=I=-22:LRA=8:TP=-2,afade=t=in:d=3,afade=t=out:st=3594:d=6" -ar 48000 -movflags +faststart -shortest ../procedural-postcards-02-long-winter-night.mp4
 ```
 
 Measured chapters: 0:00 clear afternoon, 5:10 sunset, 8:24 snow begins, 12:08 blizzard, 15:38 blizzard eases, 24:08 flurries, 36:12 clear night and moon, 45:01 flurries return, 53:15 first light, 54:12 skies clear, 56:54 sunrise. Checks: 3600.000 s and 108,000 frames, no black frames, largest frame-to-frame luma change 0.2/255, −22.5 LUFS integrated, 8.0 LU range, −3.3 dBTP.

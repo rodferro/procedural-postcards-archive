@@ -5,3 +5,4 @@ __pycache__/
 .venv/
 tools/list.txt
 tools/ep*/
+renders/

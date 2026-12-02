@@ -1,8 +1,10 @@
-"""Shared scene options and page setup for render_segment.py and render_audio.py."""
-import argparse, json, sys
+"""Shared scene options, page setup and render folder for render_segment.py and render_audio.py."""
+import argparse, hashlib, json, re, sys
 from pathlib import Path
 
-PAGE = (Path(__file__).resolve().parent.parent / "index.html").as_uri()
+ROOT = Path(__file__).resolve().parent.parent
+PAGE = (ROOT / "index.html").as_uri()
+RENDERS = ROOT / "renders"  # gitignored
 STATES = ("clear", "cloudy", "rain", "storm", "flurries")
 # SwiftShader renders the same pixels on every machine, so segments rendered separately join cleanly.
 LAUNCH_ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
@@ -22,8 +24,16 @@ def plan_arg(text):
     return plan
 
 
+def name_arg(text):
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", text):
+        raise argparse.ArgumentTypeError("use letters, digits, '.', '_' and '-'")
+    return text
+
+
 def add_scene_args(ap):
     g = ap.add_argument_group("scene (use the same values for every segment and the audio)")
+    g.add_argument("--name", type=name_arg, help="render folder renders/NAME for segments, audio, lists and logs "
+                   "(default: from the seed, season, duration and a hash of all scene options)")
     g.add_argument("--seed", type=int, default=1187, help="world seed (default: 1187)")
     g.add_argument("--duration", type=float, default=600, help="length of the scripted day in seconds (default: 600)")
     g.add_argument("--winter", action="store_true", help="render the winter cabin")
@@ -72,3 +82,31 @@ async def open_scene(p, args, size=(320, 180)):
 def check(errors):
     if errors:
         sys.exit("page error: " + "; ".join(errors))
+
+
+def render_dir(args):
+    """renders/<name>/, created on first use. scene.txt records the scene options, so a later run with
+    different options can't mix its segments or audio into the same folder."""
+    scene = f"#seed{args.seed} {video_call(args)}"
+    name = args.name or "seed{}-{}-{:g}s-{}".format(args.seed, "winter" if args.winter else "summer", args.duration,
+                                                   hashlib.sha1(scene.encode()).hexdigest()[:6])
+    d = RENDERS / name
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / "scene.txt"
+    if f.exists() and f.read_text().strip() != scene:
+        sys.exit(f"{d} holds a different scene:\n  {f.read_text().strip()}\nthis run:\n  {scene}\npick another --name")
+    f.write_text(scene + "\n")
+    return d
+
+
+class _Tee:
+    def __init__(self, stream, file): self.stream, self.file = stream, file
+    def write(self, s): self.stream.write(s); self.file.write(s); self.file.flush()
+    def flush(self): self.stream.flush(); self.file.flush()
+
+
+def tee_output(path):
+    """Copy this script's stdout and stderr (prints, errors, tracebacks) to a log file."""
+    f = open(path, "a")
+    sys.stdout, sys.stderr = _Tee(sys.stdout, f), _Tee(sys.stderr, f)
+    return f

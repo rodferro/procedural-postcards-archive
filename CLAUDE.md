@@ -9,7 +9,8 @@ Ambient pixel-art landscapes generated entirely by code: no image assets, no aud
   - Main `<script>`: WebGL setup, UI panel, weather state machine, Web Audio engine, and the deterministic video-export hooks.
 - `tools/render_segment.py`: renders a frame range to an MP4 segment (Playwright drives headless Chromium, raw RGB frames are piped to ffmpeg).
 - `tools/render_audio.py`: renders the soundtrack offline to `audio.wav`.
-- `tools/scene.py`: the options both scripts share (`--seed`, `--duration`, `--winter`, `--plan`) and the page setup, which aborts on page errors.
+- `tools/scene.py`: the options both scripts share (`--name`, `--seed`, `--duration`, `--winter`, `--plan`, ...), the page setup, which aborts on page errors, and the render folder.
+- `renders/<name>/` (gitignored): where both scripts write segments, `audio.wav`, logs and the concat `list.txt` by default. `scene.txt` there records the scene options and refuses a run with different ones.
 - `requirements.txt`: Python dependencies for the tools (Playwright only).
 
 ## Running
