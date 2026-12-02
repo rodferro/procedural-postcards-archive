@@ -2,3 +2,5 @@
 *.wav
 __pycache__/
 .DS_Store
+.venv/
+tools/list.txt

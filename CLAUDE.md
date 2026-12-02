@@ -1,0 +1,74 @@
+# Procedural Postcards
+
+Ambient pixel-art landscapes generated entirely by code: no image assets, no audio samples, no AI. The first scene is a mountain lake with a winter-cabin season. Videos rendered from it are published on the YouTube channel **Made of Math** (@WorldsMadeOfMath) as the "Procedural Postcards" series.
+
+## Layout
+
+- `index.html`: the whole app in one self-contained file. Keep it that way, with no build step and no external dependencies (it is also published as a single page).
+  - `<script id="fs">`: WebGL2 fragment shader that draws every pixel (sky, clouds, mountains, pines, lake, cabin, weather, quantization).
+  - Main `<script>`: WebGL setup, UI panel, weather state machine, Web Audio engine, and the deterministic video-export hooks.
+- `tools/render_segment.py`: renders a frame range to an MP4 segment (Playwright drives headless Chromium, raw RGB frames are piped to ffmpeg).
+- `tools/render_audio.py`: renders the soundtrack offline to `audio.wav`.
+- `requirements.txt`: Python dependencies for the tools (Playwright only).
+
+## Running
+
+- Open `index.html` directly, or serve it with `python3 -m http.server` and open `http://localhost:8000`.
+- URL hash: `#seed1187` picks the world; `#seed1187-winter` starts in winter. Only plain `#name` hashes (letters, digits, hyphens) are used, because the page is also hosted where query strings aren't available.
+- There are no automated tests. Verify visual changes by rendering screenshots with Playwright at several times of day and weather states (see "Debug hooks"), at 16:9 desktop **and** a portrait phone viewport (for example 360×780 at DPR 3).
+
+## Python environment
+
+Use the project venv for anything in `tools/`:
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+playwright install chromium
+```
+
+`ffmpeg` comes from Homebrew (`brew install ffmpeg`), not pip.
+
+## Architecture notes
+
+### Rendering
+- The canvas renders at roughly 62k pixels whatever the screen size, then CSS scales it up with `image-rendering: pixelated`. Video exports render at exactly 320×180 and ffmpeg scales 8× with `flags=neighbor` to 2560×1440. YouTube gives 1440p uploads its better codec, which keeps the dithering crisp.
+- The pixel-art look comes from per-channel quantization (13 levels) with 4×4 Bayer ordered dithering, applied at the end of `main()`.
+- Coordinates: `q = gl_FragCoord.xy / H`, so y runs 0..1 and x runs 0..aspect. Horizon `hy` is 0.36 (0.42 in portrait). Layout must work from portrait phones (aspect ≈ 0.46) to wide screens; foreground pine and cabin sizes scale with `fs = clamp(aspect/1.6, .5, 1.)`.
+- `world(q, refl)` draws everything above the waterline. The lake calls it again at mirrored coordinates for reflections, so anything that should not be reflected (birds) checks `!refl`. The foreground (shore, cabin, smoke, framing pines, rain, snow, fireflies) is drawn in `main()` after the water.
+
+### Uniforms
+`uTime` (seconds), `uTod` (time of day 0..1, where 0.25 is sunrise and 0.75 sunset), `uSeed`, `uWind`, `uMoon` (phase), `uCov` / `uRain` / `uDark` (cloud cover, precipitation, darkness from weather), `uFlash` (lightning), `uWinter` (0/1), `uDrift` (integrated wind).
+
+### Hard-won lessons (keep these)
+- **Keep noise inputs small.** The seed only shifts noise by a small offset (`SO`, under 40 units), and lattice hashes wrap with `mod(i, 289.)` / `mod(i, 512.)`. Large inputs lose float precision on some phone GPUs and break the noise into hard-edged rectangular blocks (seen on an Android phone).
+- **Never write `uTime * uWind`.** Wind changes over time, so the time×wind product makes drift speed swing and even reverse after a few minutes. Anything that drifts with the wind (clouds, water, snow) uses `uDrift`, which JS accumulates as `drift += wind * dt`.
+- **Mountain shading is diagonal.** Lit vs shadow is decided by casting toward the sun (`farH(q.x + sunSide*.035) < q.y + .022`). Per-column slope tests produced vertical stripes, especially in portrait.
+- **Cloud band edges are roughened with `fbm1`.** A fixed height cutoff (or smooth `n1`) made ruler-straight or sine-wave edges.
+
+### Weather
+`WX` holds the targets for each state (`clear`, `cloudy`, `rain`, `storm`, plus `flurries` for scripted renders). `NEXT` holds the auto-mode transition odds. Current values ease toward the targets with a 7 s time constant. In winter, rain is drawn as snowfall (three drifting depth layers), storm becomes a blizzard, and lightning is disabled.
+
+### Audio (Web Audio, all synthesized)
+- Every element has its own bus (`M.bus.wind`, `water`, `rain`, `thunder`, `birds`, `insects`, `fire`) feeding `M.master`, and then a compressor. Birds and insects additionally pass through `M.life` (7 kHz lowpass plus a short generated-reverb send). New sounds must go to a bus so the **Sound mixer** sliders (0–200%, saved in localStorage as `pp-mix`) control them.
+- `audioTick` runs at 10 Hz and schedules one-shot events (chirps, crickets, rain ticks, fire crackles) slightly ahead using `AC.currentTime`.
+- The user tuned these by ear, so check before changing them: winter wind is pitched slightly *higher* than summer (×1.15; a lower pitch read as a rumble), the fire is a soft ~900 Hz breathing hiss plus louder crackles (a low brown-noise roar also read as rumble), and crickets use Hann-windowed pulses with a slight pitch drop.
+- Audio needs a user gesture (the Sound button), and it suspends when the tab is hidden.
+
+### Video export
+- `window.__video(seconds, {winter, plan})` switches the page into a deterministic mode. It stops the live loop, precomputes a scripted day at 10 Hz (time of day from 0.19 through one full cycle, weather eased per `plan`, seeded lightning), and returns `{ frames(a, b, fps, w, h), audio(sr), pcmChunk(i, size), still(t, w, h), bolts }`.
+- `audio()` renders the soundtrack in an `OfflineAudioContext`, driving `audioTick` through `suspend()` and `resume()` every 0.1 s so it stays in sync with the frames.
+- The scripts currently call `__video(600)` (summer). Rendering the winter episode means passing `{winter: true, plan: [...]}` in both scripts.
+- Final mux: concat the segments, add the audio with `loudnorm=I=-22:LRA=8:TP=-2` and 3 s / 4 s fades (exact command in the README).
+- Episode #1 used seed 1187, 10 minutes, 30 fps, and this chapter timing: 0:00 pre-dawn, 0:36 sunrise, 1:48 clouds, 2:42 rain, 3:18 storm, 3:54 storm passes, 5:00 clearing, 5:36 sunset, 6:18 night.
+
+### Debug hooks
+`window.__wx(state)` snaps the weather, `window.__setTod(x)` sets the time of day, `window.__rms()` reads the output level after Sound is on, and `window.__bolt()` triggers thunder.
+
+## Conventions
+
+- Commit as Rodrigo Ferro with the GitHub noreply email `2635396+rodferro@users.noreply.github.com`.
+- Keep the README feature list in sync when adding features.
+- Respect `prefers-reduced-motion`: no lightning flashes, and time stays frozen unless the user scrubs it.
+- The repo is private for now. GitHub Pages gets turned on when it goes public.

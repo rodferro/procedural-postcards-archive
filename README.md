@@ -23,7 +23,16 @@ Open `index.html` in a browser (or `python3 -m http.server` and visit localhost:
 
 `index.html` exposes `window.__video(seconds)`, a deterministic version of the scene: one scripted day (night → dawn → clouds → rain → storm → sunset → night) with seeded lightning, rendered frame by frame plus offline audio.
 
-Requirements: Python with `playwright` (`pip install playwright && playwright install chromium`) and `ffmpeg`.
+Requirements: `ffmpeg` (`brew install ffmpeg`) and a Python venv with Playwright:
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+playwright install chromium
+```
+
+Then, with the venv active:
 
 ```sh
 cd tools
