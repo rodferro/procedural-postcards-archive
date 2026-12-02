@@ -44,7 +44,7 @@ playwright install chromium
 - The live loop draws at 30 fps (like the video export), and at 60 fps during summer rain and lightning, because rain streaks move about 9 canvas pixels per frame at 30 fps and strobe.
 
 ### Uniforms
-`uTime` (seconds, wrapped at `TP`), `uTod` (time of day 0..1, where 0.25 is sunrise and 0.75 sunset), `uSeed`, `uWind`, `uMoon` (phase), `uCov` / `uRain` / `uDark` (cloud cover, precipitation, darkness from weather), `uFlash` (lightning), `uSeason` (0 summer, 1 autumn, 2 winter; the shader tests the `WIN` / `AUT` booleans set at the top of `main()`), `uDrift` (integrated wind, wrapped at `DP`), `uCO[10]` (cloud drift per layer and fbm octave, wrapped mod 289), `uPan` / `uSpan` (export-only framing, see Video export).
+`uTime` (seconds, wrapped at `TP`), `uTod` (time of day 0..1, where 0.25 is sunrise and 0.75 sunset), `uSeed`, `uWind`, `uMoon` (phase), `uCov` / `uRain` / `uDark` (cloud cover, precipitation, darkness from weather), `uFlash` (lightning), `uSeason` (0 summer, 1 autumn, 2 winter; the shader tests the `WIN` / `AUT` booleans set at the top of `main()`), `uDrift` (integrated wind, wrapped at `DP`), `uCO[10]` (cloud drift per layer and fbm octave, wrapped mod 289), `uPan` / `uSpan` (export-only framing, see Video export), `uGeese` (autumn flock: progress across the screen, height above the horizon, direction, number of birds; 0 = none).
 
 ### Hard-won lessons (keep these)
 - **Keep noise inputs small.** The seed only shifts noise by a small offset (`SO`, under 40 units), and lattice hashes wrap with `mod(i, 289.)` / `mod(i, 512.)`. Large inputs lose float precision on some phone GPUs and break the noise into hard-edged rectangular blocks (seen on an Android phone).
@@ -57,6 +57,8 @@ playwright install chromium
 
 ### Seasons
 `SEASONS` in the main script holds everything that differs by season (label, weather names, snow or rain, frozen lake, lightning, wind pitch and boost, water, songbirds, crickets, cabin fire), and `S` is the current entry. Add a season-dependent behavior there rather than as a new boolean. `opts.winter` in `__video` still works and is what `--winter` sends, so summer and winter exports keep their old call string.
+
+Autumn notes: the leaves reuse the snow layers' wrapped fall/drift offsets; their density comes from the gusts (`uWind`), weighted toward the bottom of the frame, and drops in rain. The dawn mist is computed in the shader from `uTod`, `uRain` and `uWind` and drawn after the water (not reflected). Geese are scheduled in JS so audio can follow the same flock: the live page picks its own crossings (daylight, no rain, every few minutes; none with reduced motion), while an export crosses only at `opts.geese` times, with each flock's height, direction and size drawn from a PRNG seeded by the world seed. `geeseAt(flock, t)` gives the uniform for both.
 
 ### Weather
 `WX` holds the targets for each state (`clear`, `cloudy`, `rain`, `storm`, plus `flurries` for scripted renders). `NEXT` holds the auto-mode transition odds. Current values ease toward the targets with a 7 s time constant and snap once within 0.001, so `uRain` returns to exactly 0. `easeTo`, `windAt` and `seedU` are shared by the live loop and the video export; change them there, not in a copy. In winter, rain is drawn as snowfall (three drifting depth layers), storm becomes a blizzard, and lightning is disabled.
@@ -78,7 +80,7 @@ playwright install chromium
 - Episode #1 used seed 1187, 10 minutes, 30 fps, and this chapter timing: 0:00 pre-dawn, 0:36 sunrise, 1:48 clouds, 2:42 rain, 3:18 storm, 3:54 storm passes, 5:00 clearing, 5:36 sunset, 6:18 night.
 
 ### Debug hooks
-`window.__wx(state)` snaps the weather (it also accepts `flurries` and `auto`), `window.__setTod(x)` sets the time of day, `window.__rms()` reads the output level after Sound is on, `window.__audioState()` returns the AudioContext state, and `window.__bolt()` triggers thunder. Headless Chromium advances the audio clock normally. If `__rms()` stays 0, the Playwright browser is probably stuck or blocked (e.g. a leftover instance or a pending macOS prompt): close stray browsers and retry.
+`window.__wx(state)` snaps the weather (it also accepts `flurries` and `auto`), `window.__setTod(x)` sets the time of day, `window.__rms()` reads the output level after Sound is on, `window.__audioState()` returns the AudioContext state, and `window.__bolt()` triggers thunder, `window.__geese()` starts an autumn geese crossing, and `window.__wind(v)` pins the wind (`__wind()` releases it), e.g. for a windy screenshot. Headless Chromium advances the audio clock normally. If `__rms()` stays 0, the Playwright browser is probably stuck or blocked (e.g. a leftover instance or a pending macOS prompt): close stray browsers and retry.
 
 ## Conventions
 
