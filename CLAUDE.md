@@ -9,6 +9,7 @@ Ambient pixel-art landscapes generated entirely by code: no image assets, no aud
   - Main `<script>`: WebGL setup, UI panel, weather state machine, Web Audio engine, and the deterministic video-export hooks.
 - `tools/render_segment.py`: renders a frame range to an MP4 segment (Playwright drives headless Chromium, raw RGB frames are piped to ffmpeg).
 - `tools/render_audio.py`: renders the soundtrack offline to `audio.wav`.
+- `tools/scene.py`: the options both scripts share (`--seed`, `--duration`, `--winter`, `--plan`) and the page setup, which aborts on page errors.
 - `requirements.txt`: Python dependencies for the tools (Playwright only).
 
 ## Running
@@ -60,8 +61,9 @@ playwright install chromium
 
 ### Video export
 - `window.__video(seconds, {winter, plan})` switches the page into a deterministic mode. It stops the live loop, precomputes a scripted day at 10 Hz (time of day from 0.19 through one full cycle, weather eased per `plan`, seeded lightning), and returns `{ frames(a, b, fps, w, h), audio(sr), pcmChunk(i, size), still(t, w, h), bolts }`.
-- `audio()` renders the soundtrack in an `OfflineAudioContext`, driving `audioTick` through `suspend()` and `resume()` every 0.1 s so it stays in sync with the frames.
-- The scripts currently call `__video(600)` (summer). Rendering the winter episode means passing `{winter: true, plan: [...]}` in both scripts.
+- `audio()` renders the soundtrack in an `OfflineAudioContext`, driving `audioTick` through `suspend()` and `resume()` every 0.1 s so it stays in sync with the frames. Thunder is scheduled relative to its bolt's exact time.
+- Everything random in an export is seeded from the world seed: the lightning schedule, and all audio randomness, which goes through `rand()` (`Math.random` live, a `prng` in `audio()`). Never call `Math.random()` in audio code. Two audio renders with the same options match to within 1 LSB on a few dozen samples (float rounding inside Chromium).
+- The scripts take `--seed`, `--duration`, `--winter` and `--plan` (see the README); the defaults reproduce the summer episode setup. Renders made before lightning was seeded per world (December 2026) used one lightning schedule for every seed, so Episode #1 cannot be reproduced exactly.
 - Final mux: concat the segments, add the audio with `loudnorm=I=-22:LRA=8:TP=-2` and 3 s / 4 s fades (exact command in the README).
 - Episode #1 used seed 1187, 10 minutes, 30 fps, and this chapter timing: 0:00 pre-dawn, 0:36 sunrise, 1:48 clouds, 2:42 rain, 3:18 storm, 3:54 storm passes, 5:00 clearing, 5:36 sunset, 6:18 night.
 

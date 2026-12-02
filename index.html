@@ -461,6 +461,8 @@ else{
   const cloudOff=d=>{for(let l=0;l<2;l++)for(let i=0;i<5;i++)CO[l*5+i]=(d*(.006+l*.004)*2*2.02**i)%289;return CO;};
 
   const $=id=>document.getElementById(id);
+  // mulberry32: small seeded PRNG for everything the video export must reproduce
+  const prng=s=>()=>{s=s+0x6D2B79F5|0;let x=Math.imul(s^s>>>15,1|s);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296;};
   const ui=$('ui'),todIn=$('tod'),todOut=$('todOut'),lenIn=$('len'),lenOut=$('lenOut'),liveBtn=$('liveBtn');
   let seed, tod=.70, dayCount=12, live=false;
   const pad=n=>String(n).padStart(2,'0');
@@ -529,6 +531,8 @@ else{
   wake();
 
   // ---------- procedural nature audio (Web Audio, no samples) ----------
+  // All audio randomness goes through rand(): Math.random live, a seeded PRNG for the offline export render.
+  let rand=Math.random;
   let AC=null,soundOn=false,M={};
   const MIXK=[['wind','Wind'],['water','Water'],['rain','Rain'],['thunder','Thunder'],['birds','Birds'],['insects','Crickets'],['fire','Fire']];
   let mix={};try{mix=JSON.parse(localStorage.getItem('pp-mix')||'{}')||{};}catch(e){}
@@ -543,8 +547,8 @@ else{
     AC=ctx||new (window.AudioContext||window.webkitAudioContext)();
     const sr=AC.sampleRate,len=sr*4;
     const mkBuf=fn=>{const b=AC.createBuffer(1,len,sr),d=b.getChannelData(0);fn(d);return b;};
-    const white=mkBuf(d=>{for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;});
-    const brown=mkBuf(d=>{let l=0;for(let i=0;i<d.length;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*3.5;}
+    const white=mkBuf(d=>{for(let i=0;i<d.length;i++)d[i]=rand()*2-1;});
+    const brown=mkBuf(d=>{let l=0;for(let i=0;i<d.length;i++){l=(l+.02*(rand()*2-1))/1.02;d[i]=l*3.5;}
       const drift=d[d.length-1]-d[0];for(let i=0;i<d.length;i++)d[i]-=drift*i/d.length;});
     M.white=white;M.brown=brown;
     const master=AC.createGain();master.gain.value=0;
@@ -552,7 +556,7 @@ else{
     master.connect(comp).connect(AC.destination);M.master=master;
     M.bus={};for(const[k]of MIXK){const g=AC.createGain();g.gain.value=(mix[k]??100)/100;g.connect(master);M.bus[k]=g;}
     const an=AC.createAnalyser();an.fftSize=1024;comp.connect(an);M.an=an;
-    const loop=(buf,pan)=>{const s=AC.createBufferSource();s.buffer=buf;s.loop=true;s.start(0,Math.random()*3.5);
+    const loop=(buf,pan)=>{const s=AC.createBufferSource();s.buffer=buf;s.loop=true;s.start(0,rand()*3.5);
       const p=AC.createStereoPanner();p.pan.value=pan;s.connect(p);return p;};
     const chain=(...n)=>{for(let i=0;i<n.length-1;i++)n[i].connect(n[i+1]);return n[n.length-1];};
     const filt=(type,f,Q)=>{const b=AC.createBiquadFilter();b.type=type;b.frequency.value=f;if(Q)b.Q.value=Q;return b;};
@@ -571,7 +575,7 @@ else{
     for(const k of['birds','insects']){M.bus[k].disconnect();M.bus[k].connect(M.life);}
     // night-air space for birds and insects
     const ir=AC.createBuffer(2,Math.floor(sr*1.2),sr);
-    for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);}
+    for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<d.length;i++)d[i]=(rand()*2-1)*Math.pow(1-i/d.length,3);}
     const conv=AC.createConvolver();conv.buffer=ir;M.life.connect(conv);chain(conv,gain(.22),master);
     // distant tree-cricket trills: tones pulsed by a shaped LFO
     const sc=new Float32Array(256);for(let i=0;i<256;i++)sc[i]=Math.pow(Math.max(0,i/127.5-1),2.5);
@@ -581,8 +585,8 @@ else{
       const lvl=gain(0),pn=AC.createStereoPanner();pn.pan.value=pan;
       chain(o,am,lvl,pn,filt('lowpass',5000),M.bus.insects);o.start();lfo.start();return{lvl,next:0};});
     // field crickets at different distances
-    M.crickets=Array.from({length:7},(_,i)=>{const dist=.25+Math.random()*.75;return{pan:Math.random()*1.6-.8,f:4300+Math.random()*900,
-      period:.45+Math.random()*.5,syl:3+Math.floor(Math.random()*2),sylLen:.014+Math.random()*.006,gap:.016+Math.random()*.008,
+    M.crickets=Array.from({length:7},(_,i)=>{const dist=.25+rand()*.75;return{pan:rand()*1.6-.8,f:4300+rand()*900,
+      period:.45+rand()*.5,syl:3+Math.floor(rand()*2),sylLen:.014+rand()*.006,gap:.016+rand()*.008,
       next:0,rest:0,th:i/7,amp:.004+.032*dist*dist};});
     M.fire=gain(0);chain(loop(white,.3),filt('highpass',350),filt('bandpass',900,.6),M.fire,M.bus.fire);
     M.fireHiss=gain(0);chain(loop(white,.3),filt('highpass',3200),M.fireHiss,M.bus.fire);
@@ -596,8 +600,8 @@ else{
   function voice(t0,pan,dest){const o=AC.createOscillator(),g=AC.createGain(),p=AC.createStereoPanner();
     o.type='sine';g.gain.value=0;p.pan.value=pan;o.connect(g).connect(p).connect(dest||M.bus.birds);return{o,g};}
   function chirp(t0,pan,sp,dist){
-    const{o,g}=voice(t0,pan);const n=sp.n[0]+Math.floor(Math.random()*(sp.n[1]-sp.n[0]+1));let t=t0;
-    const base=sp.f*(.94+Math.random()*.12);
+    const{o,g}=voice(t0,pan);const n=sp.n[0]+Math.floor(rand()*(sp.n[1]-sp.n[0]+1));let t=t0;
+    const base=sp.f*(.94+rand()*.12);
     for(let i=0;i<n;i++){const f0=base*(1+sp.step*i),d=sp.dur;
       o.frequency.setValueAtTime(f0*sp.sw[0],t);o.frequency.exponentialRampToValueAtTime(f0*sp.sw[1],t+d*.5);
       o.frequency.exponentialRampToValueAtTime(f0*sp.sw[2],t+d);
@@ -620,18 +624,18 @@ else{
   function burst(t0,buf,type,f,Q,amp,dur,pan,dest){const s=AC.createBufferSource();s.buffer=buf;const b=M.ref.filt(type,f,Q);
     const g=AC.createGain();g.gain.value=0;const p=AC.createStereoPanner();p.pan.value=pan;
     g.gain.setValueAtTime(amp,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
-    s.connect(b).connect(g).connect(p).connect(dest||M.master);s.start(t0,Math.random()*3);s.stop(t0+dur+.02);}
-  function plop(t0){const{o,g}=voice(t0,Math.random()*1.4-.7,M.bus.water);o.frequency.setValueAtTime(380,t0);o.frequency.exponentialRampToValueAtTime(1300,t0+.06);
+    s.connect(b).connect(g).connect(p).connect(dest||M.master);s.start(t0,rand()*3);s.stop(t0+dur+.02);}
+  function plop(t0){const{o,g}=voice(t0,rand()*1.4-.7,M.bus.water);o.frequency.setValueAtTime(380,t0);o.frequency.exponentialRampToValueAtTime(1300,t0+.06);
     g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.05,t0+.005);g.gain.exponentialRampToValueAtTime(.0001,t0+.14);o.start(t0);o.stop(t0+.16);}
-  function onBolt(){
+  function onBolt(delay=0){ // delay: seconds from now until the flash
     if(!AC||!soundOn)return;
-    const near=Math.random()<.35,t0=AC.currentTime+(near?.25+Math.random()*.7:1.5+Math.random()*3),dur=near?5+Math.random()*2:4+Math.random()*3;
-    if(near)burst(t0,M.white,'highpass',1400,0,.35,.25,Math.random()*.8-.4,M.bus.thunder);
+    const near=rand()<.35,t0=AC.currentTime+delay+(near?.25+rand()*.7:1.5+rand()*3),dur=near?5+rand()*2:4+rand()*3;
+    if(near)burst(t0,M.white,'highpass',1400,0,.35,.25,rand()*.8-.4,M.bus.thunder);
     const s=AC.createBufferSource();s.buffer=M.brown;s.loop=true;
     const lp=M.ref.filt('lowpass',near?900:380);lp.frequency.setValueAtTime(near?900:380,t0);lp.frequency.exponentialRampToValueAtTime(80,t0+dur);
     const g=AC.createGain();g.gain.value=0;const N=96,c=new Float32Array(N);
-    for(let i=0;i<N;i++){const x=i/(N-1);c[i]=(x<.03?x/.03:1)*Math.pow(1-x,1.5)*(.5+.5*Math.random())*(near?1.1:.6);}c[N-1]=0;
-    g.gain.setValueCurveAtTime(c,t0,dur);s.connect(lp).connect(g).connect(M.bus.thunder);s.start(t0,Math.random()*2);s.stop(t0+dur+.1);
+    for(let i=0;i<N;i++){const x=i/(N-1);c[i]=(x<.03?x/.03:1)*Math.pow(1-x,1.5)*(.5+.5*rand())*(near?1.1:.6);}c[N-1]=0;
+    g.gain.setValueCurveAtTime(c,t0,dur);s.connect(lp).connect(g).connect(M.bus.thunder);s.start(t0,rand()*2);s.stop(t0+dur+.1);
   }
   let aAcc=0;
   const sstep=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};
@@ -640,32 +644,32 @@ else{
     M.master.gain.setTargetAtTime(soundOn?(volIn.value/100)*1.5:0,t,.4);
     const w=Math.max(0,wind);
     const wf=winter?1+cur.rain*.5:1;
-    for(const v of M.wind){v.g.gain.setTargetAtTime((.04+.14*w*w)*wf,t,.7);v.bp.frequency.setTargetAtTime((200+380*w+Math.random()*40)*(winter?1.15:1),t,.9);}
+    for(const v of M.wind){v.g.gain.setTargetAtTime((.04+.14*w*w)*wf,t,.7);v.bp.frequency.setTargetAtTime((200+380*w+rand()*40)*(winter?1.15:1),t,.9);}
     for(const g of M.rain)g.gain.setTargetAtTime(winter?0:.3*Math.pow(cur.rain,1.3),t,.8);
     M.water.gain.setTargetAtTime(.05*(1-cur.rain*.6)*(winter?.35:1),t,1);M.slosh.gain.setTargetAtTime(.012*(1-cur.rain*.7),t,1);
     const calm=(1-cur.rain)*(1-cur.dark*.8);
     const dawn=Math.exp(-(((tod-.29)/.045)**2)),dusk=Math.exp(-(((tod-.76)/.03)**2));
     const day=sstep(.25,.3,tod)*(1-sstep(.74,.79,tod));
     const birdRate=(dawn*2.4+dusk*.6+day*.25)*calm*(winter?.2:1);
-    if(Math.random()<birdRate*step)chirp(t+Math.random()*.1,Math.random()*1.6-.8,SPECIES[Math.floor(Math.random()*SPECIES.length)],.35+Math.random()*.65);
+    if(rand()<birdRate*step)chirp(t+rand()*.1,rand()*1.6-.8,SPECIES[Math.floor(rand()*SPECIES.length)],.35+rand()*.65);
     const nightAmt=(1-sstep(.2,.26,tod)+sstep(.78,.84,tod))*(1-cur.rain)*(winter?0:1);
-    for(const c of M.crickets){if(c.next<t)c.next=t+Math.random()*c.period;
-      while(c.next<t+.25){if(c.th<nightAmt*.999&&c.next>c.rest){cricket(c,c.next);if(Math.random()<.03)c.rest=c.next+2+Math.random()*5;}
-        c.next+=c.period*(.96+Math.random()*.08);}}
-    for(const tr of M.trills){if(t>tr.next){tr.lv=Math.random()<.75?.004+Math.random()*.008:0;tr.next=t+3+Math.random()*8;}
+    for(const c of M.crickets){if(c.next<t)c.next=t+rand()*c.period;
+      while(c.next<t+.25){if(c.th<nightAmt*.999&&c.next>c.rest){cricket(c,c.next);if(rand()<.03)c.rest=c.next+2+rand()*5;}
+        c.next+=c.period*(.96+rand()*.08);}}
+    for(const tr of M.trills){if(t>tr.next){tr.lv=rand()<.75?.004+rand()*.008:0;tr.next=t+3+rand()*8;}
       tr.lvl.gain.setTargetAtTime((tr.lv||0)*nightAmt,t,1.5);}
-    let k=(winter?0:cur.rain)*14*step;while(k>0){if(Math.random()<k)burst(t+Math.random()*step,M.white,'bandpass',2500+Math.random()*2500,2,.04+Math.random()*.05,.03,Math.random()*1.8-.9,M.bus.rain);k-=1;}
-    if(!winter&&cur.rain<.1&&Math.random()<.05*step)plop(t+.05);
+    let k=(winter?0:cur.rain)*14*step;while(k>0){if(rand()<k)burst(t+rand()*step,M.white,'bandpass',2500+rand()*2500,2,.04+rand()*.05,.03,rand()*1.8-.9,M.bus.rain);k-=1;}
+    if(!winter&&cur.rain<.1&&rand()<.05*step)plop(t+.05);
     // crackling fire by the cabin: soft roar, hiss, crackles and the odd pop
     const fireAmt=winter?.6+.4*(1-day):0;
-    M.fire.gain.setTargetAtTime(fireAmt*(.006+.008*Math.random()),t,.18);
-    M.fireHiss.gain.setTargetAtTime(fireAmt*(.004+.006*Math.random()),t,.15);
-    let fc=fireAmt*(6+6*Math.random())*step;
-    while(fc>0){if(Math.random()<fc){const amp=(.02+Math.random()**3*.26)*fireAmt,tt=t+Math.random()*step;
-      burst(tt,M.white,'bandpass',1200+Math.random()*4200,1.3,amp,.003+Math.random()*.016,.3+Math.random()*.16-.08,M.bus.fire);
-      if(Math.random()<.4)burst(tt+.01+Math.random()*.03,M.white,'bandpass',2500+Math.random()*3000,2,amp*.45,.004,.32,M.bus.fire);}
+    M.fire.gain.setTargetAtTime(fireAmt*(.006+.008*rand()),t,.18);
+    M.fireHiss.gain.setTargetAtTime(fireAmt*(.004+.006*rand()),t,.15);
+    let fc=fireAmt*(6+6*rand())*step;
+    while(fc>0){if(rand()<fc){const amp=(.02+rand()**3*.26)*fireAmt,tt=t+rand()*step;
+      burst(tt,M.white,'bandpass',1200+rand()*4200,1.3,amp,.003+rand()*.016,.3+rand()*.16-.08,M.bus.fire);
+      if(rand()<.4)burst(tt+.01+rand()*.03,M.white,'bandpass',2500+rand()*3000,2,amp*.45,.004,.32,M.bus.fire);}
       fc-=1;}
-    if(Math.random()<fireAmt*.22*step)burst(t+Math.random()*step,M.white,'bandpass',900,1.5,.2*fireAmt,.05,.3,M.bus.fire);
+    if(rand()<fireAmt*.22*step)burst(t+rand()*step,M.white,'bandpass',900,1.5,.2*fireAmt,.05,.3,M.bus.fire);
   }
   let offT;
   function setSound(v){
@@ -725,7 +729,7 @@ else{
     setSeason(!!opts.winter);
     VIDEO=true;
     const STEP=.1,N=Math.round(DUR/STEP)+2;
-    let r=0x2545F491;const rnd=()=>{r=r+0x6D2B79F5|0;let x=Math.imul(r^r>>>15,1|r);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296;};
+    const rnd=prng(0x2545F491^Math.imul(seed,0x9E3779B1)); // lightning schedule, different for every seed
     const plan=opts.plan||[[0,'clear'],[.18,'cloudy'],[.27,'rain'],[.33,'storm'],[.39,'rain'],[.45,'cloudy'],[.5,'clear']];
     const nameAt=f=>{let s='clear';for(const[a,n]of plan)if(f>=a)s=n;return s;};
     const A={tod:[],cov:[],rain:[],dark:[],wind:[],drift:[]},bolts=[],c={cov:WX.clear.cov,rain:0,dark:0};
@@ -760,12 +764,12 @@ else{
       },
       async audio(sr=44100){
         const oc=new OfflineAudioContext(2,Math.ceil(sr*DUR),sr);
-        OFF=true;M={};initAudio(oc);soundOn=true;aAcc=0;
+        OFF=true;rand=prng(0x6A09E667^Math.imul(seed,0x85EBCA6B));M={};initAudio(oc);soundOn=true;aAcc=0;
         let bi=0;
         const tick=t=>{
           tod=at(A.tod,t)%1;cur.cov=at(A.cov,t);cur.rain=at(A.rain,t);cur.dark=at(A.dark,t);
           audioTick(STEP,at(A.wind,t));
-          while(bi<bolts.length&&bolts[bi]<t+STEP){onBolt();bi++;}
+          while(bi<bolts.length&&bolts[bi]<t+STEP){onBolt(Math.max(0,bolts[bi]-oc.currentTime));bi++;}
         };
         const sched=t=>{oc.suspend(t).then(()=>{tick(t);if(t+STEP<DUR-.2)sched(+(t+STEP).toFixed(3));oc.resume();});};
         sched(0);

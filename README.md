@@ -21,7 +21,7 @@ Open `index.html` in a browser (or `python3 -m http.server` and visit localhost:
 
 ## Export a video
 
-`index.html` exposes `window.__video(seconds)`, a deterministic version of the scene: one scripted day (night → dawn → clouds → rain → storm → sunset → night) with seeded lightning, rendered frame by frame plus offline audio.
+`index.html` exposes `window.__video(seconds)`, a deterministic version of the scene: one scripted day (night → dawn → clouds → rain → storm → sunset → night) with lightning and sound seeded from the world seed, rendered frame by frame plus offline audio.
 
 Requirements: `ffmpeg` (`brew install ffmpeg`) and a venv on Homebrew's Python with Playwright:
 
@@ -37,18 +37,26 @@ Then, with the venv active:
 
 ```sh
 cd tools
-# video, 30 fps, 320×180 upscaled 8× to 2560×1440 (split into chunks to render in parallel)
+# video, 30 fps, 320×180 upscaled 8× to 2560×1440 (split into frame ranges to render in parallel)
 python3 render_segment.py 0 9000 seg0.mp4
 python3 render_segment.py 9000 18000 seg1.mp4
 # audio (44.1 kHz stereo WAV)
 python3 render_audio.py
-# join and mux
+# join and mux (the fade-out starts 4 s before the end: st = duration - 4)
 printf "file 'seg0.mp4'\nfile 'seg1.mp4'\n" > list.txt
 ffmpeg -f concat -safe 0 -i list.txt -i audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k \
   -af "loudnorm=I=-22:LRA=8:TP=-2,afade=t=in:d=3,afade=t=out:st=596:d=4" -ar 48000 -movflags +faststart -shortest out.mp4
 ```
 
-Change `SEED` in the scripts to render another world. `window.__video(seconds, {winter: true, plan})` renders the winter cabin; `plan` is a list of `[fraction, state]` weather steps (`clear`, `cloudy`, `rain`, `storm`, `flurries`).
+Both scripts take the same scene options, which must match across every segment and the audio: `--seed` (default 1187), `--duration` in seconds (default 600; frames run up to duration × 30), `--winter` for the winter cabin, and `--plan` with the weather as JSON `[fraction, state]` steps (`clear`, `cloudy`, `rain`, `storm`, `flurries`). For example:
+
+```sh
+SCENE=(--seed 1187 --winter --plan '[[0,"clear"],[0.2,"flurries"],[0.35,"storm"],[0.5,"cloudy"],[0.6,"clear"]]')
+python3 render_segment.py 0 9000 seg0.mp4 "${SCENE[@]}"
+python3 render_audio.py "${SCENE[@]}"
+```
+
+The scripts stop with an error if the page throws or ffmpeg fails. `render_audio.py --out` picks the WAV name.
 
 ## Ideas for later
 
