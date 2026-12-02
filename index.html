@@ -589,6 +589,11 @@ else{
     const chain=(...n)=>{for(let i=0;i<n.length-1;i++)n[i].connect(n[i+1]);return n[n.length-1];};
     // wind: two decorrelated brown-noise bands
     M.wind=[-.6,.6].map(pan=>{const bp=filt('bandpass',400,.6),g=gain(0);chain(loop(brown,pan),bp,g,M.bus.wind);return{bp,g};});
+    // winter blizzard gusts: a soft high band that only opens in a storm. Fixed loop offsets instead of rand(),
+    // so adding it leaves the seeded random stream (and every calm section of an export) unchanged.
+    M.gust=[[-.4,.7],[.4,2.1]].map(([pan,off])=>{const s=AC.createBufferSource();s.buffer=white;s.loop=true;s.start(0,off);
+      const p=AC.createStereoPanner();p.pan.value=pan;const bp=filt('bandpass',1600,.7),g=gain(0);
+      chain(s,p,bp,filt('lowpass',4000),g,M.bus.wind);return{bp,g};});
     // rain: hiss in two channels
     M.rain=[-.7,.7].map(pan=>{const g=gain(0);chain(loop(white,pan),filt('highpass',900),filt('lowpass',6500),g,M.bus.rain);return g;});
     // lake lapping: low brown noise + soft slosh band, swelled by slow LFOs
@@ -669,7 +674,13 @@ else{
     M.master.gain.setTargetAtTime(soundOn?(volIn.value/100)*1.5:0,t,.4);
     const w=Math.max(0,wind);
     const wf=winter?1+cur.rain*.5:1;
-    for(const v of M.wind){v.g.gain.setTargetAtTime((.04+.14*w*w)*wf,t,.7);v.bp.frequency.setTargetAtTime((200+380*w+rand()*40)*(winter?1.15:1),t,.9);}
+    // storm: 0 up to steady snow, 1 in a full blizzard; gs: deterministic gusts every few seconds (no rand())
+    const storm=winter?sstep(.65,1,cur.rain):0;
+    const gs=storm?sstep(.4,.95,.5+.32*Math.sin(t*.83)+.18*Math.sin(t*2.17+1.3)):0;
+    const sw=1+storm*(.45+.55*gs);
+    for(const v of M.wind){v.g.gain.setTargetAtTime((.04+.14*w*w)*wf*sw,t,.7);
+      v.bp.frequency.setTargetAtTime((200+380*w+rand()*40)*(winter?1.15:1)*(1+storm*.25*gs),t,.9);}
+    for(const v of M.gust){v.g.gain.setTargetAtTime(storm*(.008+.024*gs),t,.3);v.bp.frequency.setTargetAtTime(1300+1200*gs,t,.5);}
     for(const g of M.rain)g.gain.setTargetAtTime(winter?0:.3*Math.pow(cur.rain,1.3),t,.8);
     M.water.gain.setTargetAtTime(.05*(1-cur.rain*.6)*(winter?.35:1),t,1);M.slosh.gain.setTargetAtTime(.012*(1-cur.rain*.7),t,1);
     const calm=(1-cur.rain)*(1-cur.dark*.8);

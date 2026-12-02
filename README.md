@@ -18,7 +18,7 @@ Open `index.html` in a browser (or `python3 -m http.server` and visit localhost:
 - Pixel-art look: low-res render (~62k pixels), per-channel quantization with 4×4 Bayer dithering
 - Respects reduced motion: time stays still unless you scrub it, no lightning flashes
 
-- Procedural nature audio (Web Audio, no samples; press **Sound**): wind bands that follow the gusts, lake lapping, rain hiss plus drop ticks, thunder after lightning (near or far), a dawn bird chorus from four synthesized call types, night crickets, the odd fish plop; in winter, a lighter, higher wind that rises in blizzards and a crackling fire by the cabin (soft breathing hiss, crackles and pops). A **Sound mixer** sets each element's level (0–200%) and remembers it in your browser
+- Procedural nature audio (Web Audio, no samples; press **Sound**): wind bands that follow the gusts, lake lapping, rain hiss plus drop ticks, thunder after lightning (near or far), a dawn bird chorus from four synthesized call types, night crickets, the odd fish plop; in winter, a lighter, higher wind that builds into gusty blizzards with a hissing edge and a crackling fire by the cabin (soft breathing hiss, crackles and pops). A **Sound mixer** sets each element's level (0–200%) and remembers it in your browser
 
 ## Export a video
 
