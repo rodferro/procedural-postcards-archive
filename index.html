@@ -65,11 +65,21 @@ button:focus-visible,input:focus-visible{outline:2px solid #ffd7a8;outline-offse
 precision highp float;
 uniform vec2 uRes;
 uniform float uTime, uTod, uSeed, uWind, uMoon, uCov, uRain, uDark, uFlash, uWinter, uDrift;
+uniform float uCO[10]; // cloud drift offset per layer and fbm octave, already wrapped mod 289 in JS
 out vec4 outColor;
 
 float H, hy, aspect, dayAmt, twi, night;
 vec2 sunP, moonP; float sunUp, moonUp;
+float lightSide, lightK; // which side is lit (+1 right), and how strongly (0 = evenly lit)
 vec3 L, skyZ, skyH;
+
+// uTime and uDrift arrive wrapped (JS sends t % TP and drift % DP) so noise, hash and sin() inputs stay small.
+// cyc(k,per) is uTime*k reduced modulo per, with k nudged so a whole number of periods fits in TP, which makes
+// the wrap seamless. Use per=TAU for sin(), 1 for fract(), 289 for n2 lattices and hashed cells (mod 289).
+const float TAU=6.2831853, TP=5780., DP=5780.; // TP and DP must match the JS constants
+float cyc(float k,float per){return per*fract(floor(k*TP/per+.5)*(uTime/TP));}
+float dcyc(float k,float per){return per*fract(floor(k*DP/per+.5)*(uDrift/DP));}
+float litF(bool lit){return lit?.5+.5*lightK:.5-.5*lightK;}
 
 float hash11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float hash21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -81,11 +91,13 @@ float n2(vec2 p){p+=SO;vec2 i=floor(p),f=p-i;vec2 u=f*f*(3.-2.*f);
 float fbm1(float x){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n1(x);x*=2.03;a*=.5;}return s;}
 float ridge1(float x){float s=0.,a=.55;for(int i=0;i<5;i++){float r=1.-abs(n1(x)*2.-1.);s+=a*r*r;x*=2.1;a*=.48;}return s;}
 float fbm2(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n2(p);p=p*2.02+vec2(1.7,9.2);a*=.5;}return s;}
+// fbm2 of p + (drift,0) for cloud layer l: each octave's share of the drift comes pre-wrapped in uCO (n2 repeats every 289)
+float fbm2c(vec2 p,int l){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n2(p+vec2(uCO[l*5+i],0.));p=p*2.02+vec2(1.7,9.2);a*=.5;}return s;}
 
 // tiered pine: returns 1 inside
 float pine(vec2 q,vec2 b,float h,float w,float id,float swayAmt){
   float t=(q.y-b.y)/h; if(t<0.||t>1.) return 0.;
-  float sway=sin(uTime*.9+id*6.1)*swayAmt*uWind*t*t;
+  float sway=sin(cyc(.9,TAU)+id*6.1)*swayAmt*uWind*t*t;
   float dx=q.x-b.x-sway;
   float ft=fract(t*4.+.15);
   float wd=w*(1.-t)*(.5+.5*(1.-ft));
@@ -109,7 +121,7 @@ vec3 sky(vec2 q){
   if(night>0.){
     vec2 cell=floor(q*H);
     float h=hash21(cell+17.);
-    if(h>.993){float tw=.6+.4*sin(uTime*(1.5+h*3.)+h*50.);c+=vec3(.9,.92,1.)*night*(1.-uCov)*tw*smoothstep(hy+.05,hy+.25,q.y)*(h>.998?1.:.5);}
+    if(h>.993){float tw=.6+.4*sin(cyc(1.5+h*3.,TAU)+h*50.);c+=vec3(.9,.92,1.)*night*(1.-uCov)*tw*smoothstep(hy+.05,hy+.25,q.y)*(h>.998?1.:.5);}
   }
   // sun disc
   if(length(q-sunP)<.032) c=mix(c,mix(vec3(1.,.6,.3),vec3(1.,.97,.85),dayAmt),smoothstep(-.06,.0,sunUp)*(1.-uCov*.9));
@@ -127,11 +139,11 @@ vec3 sky(vec2 q){
     float fk=float(k);
     float base=hy+.38+fk*.2+(fbm1(q.x*3.1+fk*31.)-.5)*.2;
     float band=smoothstep(base-.12,base,q.y)*(1.-smoothstep(base+.08,base+.22,q.y));
-    vec2 cp=vec2(q.x*(2.2-fk*.8)+uDrift*(.006+fk*.004)*2.+fk*9.,q.y*(9.-fk*3.));
-    float d=fbm2(cp)*band;
+    vec2 cp=vec2(q.x*(2.2-fk*.8)+fk*9.,q.y*(9.-fk*3.)); // + drift*(.006+fk*.004)*2 via uCO
+    float d=fbm2c(cp,k)*band;
     float th=.4-uCov*.24;float m=smoothstep(th,th+.05,d);
     if(m>0.){
-      float top=fbm2(cp+vec2(0.,.35))*band;
+      float top=fbm2c(cp+vec2(0.,.35),k)*band;
       vec3 day=mix(vec3(.78,.82,.9),vec3(1.),step(top,d-.02));
       vec3 cc=mix(vec3(.10,.11,.19),day,dayAmt);
       cc=mix(cc,vec3(1.,.62,.45)*.95,twi*.65*(1.-step(top,d-.02)*.4));
@@ -146,14 +158,13 @@ vec3 sky(vec2 q){
 
 vec3 world(vec2 q,bool refl){
   vec3 c=sky(q);
-  float sunSide=sign(dayAmt>.15?sunP.x-aspect*.5:moonP.x-aspect*.5);
   // far range
   float fh=farH(q.x);
   if(q.y<fh){
-    bool lit=farH(q.x+sunSide*.035)<q.y+.022;
-    vec3 rock=mix(vec3(.30,.34,.46),vec3(.42,.46,.58),lit?1.:0.);
+    float lf=litF(farH(q.x+lightSide*.035)<q.y+.022);
+    vec3 rock=mix(vec3(.30,.34,.46),vec3(.42,.46,.58),lf);
     float snowL=hy+mix(.26,.12,uWinter)+.03*n1(q.x*9.);
-    if(q.y>snowL) rock=lit?vec3(.95,.96,1.):vec3(.70,.76,.88);
+    if(q.y>snowL) rock=mix(vec3(.70,.76,.88),vec3(.95,.96,1.),lf);
     rock*=L;
     c=mix(rock,skyH,.3+uDark*.45);
   }
@@ -179,10 +190,10 @@ vec3 world(vec2 q,bool refl){
       float th=(fr<.5?.03:.04)+(fr<.5?.04:.065)*hash21(vec2(ci,fr+5.))*smoothstep(.38,.7,dens);
       float m=pine(q,vec2(cx,hy-.002+fr*-.0),th,th*.32,ci+fr*99.,.0025);
       if(m>0.){
-        bool lit=(q.x-cx)*sunSide>0.;
+        float lf=litF((q.x-cx)*lightSide>0.);
         vec3 tc=fr<.5?vec3(.10,.20,.17):vec3(.07,.15,.11);
-        if(lit) tc*=1.35;
-        if(uWinter>.5){float ft=fract((q.y-hy+.002)/th*4.+.15);if(ft<.32&&hash21(floor(q*H)+ci)>.2)tc=lit?vec3(.9,.93,1.):vec3(.7,.76,.88);}
+        tc*=mix(1.,1.35,lf);
+        if(uWinter>.5){float ft=fract((q.y-hy+.002)/th*4.+.15);if(ft<.32&&hash21(floor(q*H)+ci)>.2)tc=mix(vec3(.7,.76,.88),vec3(.9,.93,1.),lf);}
         c=mix(tc*L,skyH,fr<.5?.2:.08);
       }
     }
@@ -192,11 +203,11 @@ vec3 world(vec2 q,bool refl){
     for(int i=0;i<4;i++){
       if(uWinter>.5&&i>1) break;
       float fi=float(i);
-      float bx=fract(uTime*.006+fi*.27+uSeed*.1)*(aspect+.4)-.2;
-      float by=hy+.42+.08*hash11(fi+uSeed)+.01*sin(uTime*.5+fi);
+      float bx=fract(cyc(.006,1.)+fi*.27+uSeed*.1)*(aspect+.4)-.2;
+      float by=hy+.42+.08*hash11(fi+uSeed)+.01*sin(cyc(.5,TAU)+fi);
       float dx=q.x-bx;
       if(abs(dx)<.011){
-        float flap=sin(uTime*7.+fi*2.);
+        float flap=sin(cyc(7.,TAU)+fi*2.);
         float yl=by+abs(dx)*(.25+.9*flap);
         if(abs(q.y-yl)<.75/H) c=mix(c,vec3(.12,.12,.16),dayAmt);
       }
@@ -219,6 +230,11 @@ void main(){
   twi=exp(-pow((sunUp-.02)/.16,2.));
   night=1.-smoothstep(-.22,.02,sunUp);
   twi*=1.-uDark*.8;
+  // Light comes from the sun by day and the moon (always opposite it) by night. Strength fades to 0 at that
+  // handoff and as the light passes overhead, so shading crossfades instead of flipping sides in one frame.
+  // The shadow test itself stays a diagonal cast toward the light.
+  float lx=clamp((sunP.x-aspect*.5)/(aspect*.1),-1.,1.)*(2.*smoothstep(.03,.3,dayAmt)-1.);
+  lightSide=lx<0.?-1.:1.; lightK=abs(lx);
 
   skyZ=mix(vec3(.02,.03,.09),vec3(.22,.46,.84),dayAmt);
   skyZ=mix(skyZ,vec3(.27,.24,.48),twi*.55);
@@ -240,8 +256,9 @@ void main(){
     // lake
     float depth=hy-q.y;
     float zf=1./(depth+.025);
-    vec2 wp=vec2(q.x*4.*zf*.12+uDrift*.05,zf*.9-uTime*.35);
-    float w1=n2(wp), w2=n2(wp*2.3+vec2(4.,uTime*.2));
+    float wx=q.x*4.*zf*.12,wy=zf*.9;
+    float w1=n2(vec2(wx+dcyc(.05,289.),wy-cyc(.35,289.)));
+    float w2=n2(vec2(wx*2.3+dcyc(.115,289.)+4.,wy*2.3-cyc(.605,289.))); // the old n2(wp*2.3+vec2(4.,uTime*.2))
     float wav=w1*.65+w2*.35;
     float disp=(wav-.5)*(.006+depth*.05)*(.6+.6*uWind)*(1.+uRain*1.5);
     vec2 rq=vec2(q.x+disp,2.*hy-q.y+(wav-.5)*depth*.04);
@@ -254,7 +271,7 @@ void main(){
     float hl=step(.7,wav)*smoothstep(.0,.02,depth);
     col+=hl*mix(vec3(.04,.05,.08),vec3(.12,.14,.16),dayAmt);
     // glitter path under sun / moon
-    float g=n2(vec2(q.x*70.,zf*14.-uTime*1.5));
+    float g=n2(vec2(q.x*70.,zf*14.-cyc(1.5,289.)));
     float sw=.02+depth*.35;
     float sg=exp(-pow((q.x-sunP.x)/sw,2.))*step(.8,g)*smoothstep(-.05,.15,sunUp)*(1.-.75*dayAmt)*(1.-uCov);
     col+=sg*mix(vec3(1.,.6,.3),vec3(1.,.95,.8),dayAmt)*.8;
@@ -277,7 +294,7 @@ void main(){
       float rh=hash21(ci+uSeed);
       if(rh<uRain*.8){
         vec2 f=fract(P)-.5-(vec2(hash21(ci+3.1),hash21(ci+7.7))-.5)*.4;
-        float tt=fract(uTime*.9+rh*13.);
+        float tt=fract(cyc(.9,1.)+rh*13.);
         float ring=smoothstep(.07,.0,abs(length(f)-tt*.42))*(1.-tt);
         col+=ring*mix(vec3(.12,.14,.18),vec3(.35,.38,.42),dayAmt)*smoothstep(.015,.08,depth);
       }
@@ -287,7 +304,7 @@ void main(){
   }
 
   // near shore with grass
-  float swayG=.004*sin(uTime*1.4+q.x*6.)*uWind;
+  float swayG=.004*sin(cyc(1.4,TAU)+q.x*6.)*uWind;
   if(q.y<shore+.025){
     float sx=q.x-swayG*clamp((q.y-shore)/.02,0.,1.);
     float colx=floor(sx*H);
@@ -331,7 +348,7 @@ void main(){
       if(abs(lx+w*.2)<w*.1&&ly<wh*.72) col=vec3(.2,.12,.08)*L;
       vec2 wn=vec2(lx-w*.19,ly-wh*.55);
       if(abs(wn.x)<w*.12&&abs(wn.y)<wh*.2){
-        col=mix(skyH*.45*L+.03,vec3(1.,.78,.38)*(.85+.15*sin(uTime*7.+sin(uTime*3.1))),glow);
+        col=mix(skyH*.45*L+.03,vec3(1.,.78,.38)*(.85+.15*sin(cyc(7.,TAU)+sin(cyc(3.1,TAU)))),glow);
         if(abs(wn.x)<.6/H||abs(wn.y)<.6/H) col=vec3(.22,.13,.08)*L;
       }
     }
@@ -340,7 +357,7 @@ void main(){
     vec3 smk=mix(vec3(.5,.52,.62),vec3(.8,.82,.87),dayAmt);
     smk=mix(smk,vec3(1.,.78,.62),twi*.4);
     for(int i=0;i<16;i++){
-      float fi=float(i),age=fract(uTime*.06+fi/16.);
+      float fi=float(i),age=fract(cyc(.06,1.)+fi/16.);
       vec2 sp=ct+vec2(age*age*.3*uWind*cs+sin(age*6.+fi*1.7)*.01*cs,age*.24*cs);
       float r=(.004+age*.02)*cs*(.85+.3*n2(q*90.+fi));
       if(length(q-sp)<r) col=mix(col,smk,(1.-age)*.8*smoothstep(0.,.04,age));
@@ -353,10 +370,9 @@ void main(){
     if(q.y<b.y+.03&&q.y>b.y-.04&&abs(q.x-p.x)<.006){col=vec3(.12,.08,.06)*L;}
     float m=pine(q,b+vec2(0.,.02),p.y,p.z,p.w+50.,.008);
     if(m>0.){
-      float sunSide=sign(dayAmt>.15?sunP.x-aspect*.5:moonP.x-aspect*.5);
-      bool lit=(q.x-p.x)*sunSide>p.z*.15*(1.-(q.y-b.y)/p.y);
-      vec3 tc=lit?vec3(.09,.17,.12):vec3(.035,.07,.06);
-      if(uWinter>.5){float ft=fract((q.y-b.y-.02)/p.y*4.+.15);if(ft<.3&&hash21(floor(q*H)+p.w)>.18)tc=lit?vec3(.88,.92,1.):vec3(.62,.68,.82);}
+      float lf=litF((q.x-p.x)*lightSide>p.z*.15*(1.-(q.y-b.y)/p.y));
+      vec3 tc=mix(vec3(.035,.07,.06),vec3(.09,.17,.12),lf);
+      if(uWinter>.5){float ft=fract((q.y-b.y-.02)/p.y*4.+.15);if(ft<.3&&hash21(floor(q*H)+p.w)>.18)tc=mix(vec3(.62,.68,.82),vec3(.88,.92,1.),lf);}
       col=tc*mix(L,vec3(1.),.3);
     }
   }
@@ -366,7 +382,7 @@ void main(){
     float xs=q.x+q.y*(.18+.12*uWind);
     float colr=floor(xs*H);
     float h=hash21(vec2(colr,11.)+uSeed);
-    float yy=fract(q.y*1.3+uTime*(1.6+h*.8)+h*9.);
+    float yy=fract(q.y*1.3+cyc(1.6+h*.8,1.)+h*9.);
     if(h<uRain*.3&&yy<.045) col=mix(col,mix(vec3(.35,.4,.5),vec3(.8,.85,.9),dayAmt),.45);
   }
 
@@ -375,9 +391,10 @@ void main(){
     for(int k=0;k<3;k++){
       float fk=float(k),sc=90.-fk*30.;
       vec2 sp=q*sc;
-      sp.y+=uTime*(.06+fk*.05)*sc;
-      sp.x+=uDrift*(.04+fk*.03)*sc+sin(uTime*.6+sp.y*.08+fk)*.6;
-      vec2 ci=floor(sp);
+      sp.y+=cyc((.06+fk*.05)*sc,289.);
+      // sway wavelength is 289/4 cells (was 1/.08) so it lines up when the fall offset wraps
+      sp.x+=dcyc((.04+fk*.03)*sc,289.)+sin(cyc(.6,TAU)+sp.y*(TAU*4./289.)+fk)*.6;
+      vec2 ci=mod(floor(sp),289.);
       if(hash21(ci+fk*17.+uSeed)<uRain*(.09+fk*.05)){
         vec2 fp=fract(sp)-vec2(.2,.2)-.6*vec2(hash21(ci+3.),hash21(ci+9.));
         float d=length(fp*H/sc);
@@ -391,8 +408,8 @@ void main(){
     for(int i=0;i<14;i++){
       float fi=float(i);
       vec2 fp2=vec2(hash11(fi*3.1+uSeed)*aspect,shore+.01+.13*hash11(fi*7.7+uSeed));
-      fp2+=vec2(sin(uTime*.3+fi)*.03,sin(uTime*.45+fi*2.)*.015);
-      float blink=pow(max(0.,sin(uTime*.8+fi*5.3)),6.);
+      fp2+=vec2(sin(cyc(.3,TAU)+fi)*.03,sin(cyc(.45,TAU)+fi*2.)*.015);
+      float blink=pow(max(0.,sin(cyc(.8,TAU)+fi*5.3)),6.);
       float d=length((q-fp2)*H);
       if(d<1.) col=mix(col,vec3(1.,.95,.45),blink*night);
       else if(d<2.2) col+=vec3(.4,.38,.1)*blink*night*.35;
@@ -418,16 +435,30 @@ if(!gl){document.getElementById('err').style.display='grid';}
 else{
   const vs=`#version 300 es
   void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
-  const mk=(t,s)=>{const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);
-    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)){console.error(gl.getShaderInfoLog(sh));}return sh;};
-  const pr=gl.createProgram();
-  gl.attachShader(pr,mk(gl.VERTEX_SHADER,vs));
-  gl.attachShader(pr,mk(gl.FRAGMENT_SHADER,document.getElementById('fs').textContent));
-  gl.linkProgram(pr);
-  if(!gl.getProgramParameter(pr,gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(pr));
-  gl.useProgram(pr);
-  gl.bindVertexArray(gl.createVertexArray());
-  const U={};for(const n of['uRes','uTime','uTod','uSeed','uWind','uMoon','uCov','uRain','uDark','uFlash','uWinter','uDrift'])U[n]=gl.getUniformLocation(pr,n);
+  const fail=msg=>{const e=document.getElementById('err');e.textContent=msg;e.style.display='grid';document.getElementById('ui').style.display='none';};
+  const U={};
+  // Builds the program. Runs again after a lost context is restored (mobile browsers drop it under memory pressure).
+  function setupGL(){
+    const mk=(t,s)=>{const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);
+      if(gl.getShaderParameter(sh,gl.COMPILE_STATUS))return sh;console.error(gl.getShaderInfoLog(sh));return null;};
+    const v=mk(gl.VERTEX_SHADER,vs),f=mk(gl.FRAGMENT_SHADER,document.getElementById('fs').textContent),pr=gl.createProgram();
+    if(v&&f){gl.attachShader(pr,v);gl.attachShader(pr,f);gl.linkProgram(pr);}
+    if(!v||!f||!gl.getProgramParameter(pr,gl.LINK_STATUS)){
+      if(gl.isContextLost())return false; // a restore event will follow
+      if(v&&f)console.error(gl.getProgramInfoLog(pr));
+      fail("This postcard's shader didn't compile on this device. The browser console has the details.");return false;}
+    gl.useProgram(pr);
+    gl.bindVertexArray(gl.createVertexArray());
+    for(const n of['uRes','uTime','uTod','uSeed','uWind','uMoon','uCov','uRain','uDark','uFlash','uWinter','uDrift','uCO'])U[n]=gl.getUniformLocation(pr,n);
+    return true;
+  }
+  let glOK=setupGL();
+  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();glOK=false;});
+  cv.addEventListener('webglcontextrestored',()=>{glOK=setupGL();resize();});
+  // Time and drift are sent wrapped so shader inputs stay small (see cyc/dcyc in the shader).
+  const TP=5780,DP=5780; // must match the shader constants
+  const CO=new Float32Array(10); // cloud drift per layer and octave, wrapped mod 289 in double precision
+  const cloudOff=d=>{for(let l=0;l<2;l++)for(let i=0;i<5;i++)CO[l*5+i]=(d*(.006+l*.004)*2*2.02**i)%289;return CO;};
 
   const $=id=>document.getElementById(id);
   const ui=$('ui'),todIn=$('tod'),todOut=$('todOut'),lenIn=$('len'),lenOut=$('lenOut'),liveBtn=$('liveBtn');
@@ -605,7 +636,7 @@ else{
   let aAcc=0;
   const sstep=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};
   function audioTick(dt,wind){
-    if(!AC||(AC.state!=='running'&&!OFF))return;aAcc+=dt;if(aAcc<.1)return;const step=aAcc;aAcc=0;const t=AC.currentTime;
+    if(!AC||!soundOn||(AC.state!=='running'&&!OFF))return;aAcc+=dt;if(aAcc<.1)return;const step=aAcc;aAcc=0;const t=AC.currentTime;
     M.master.gain.setTargetAtTime(soundOn?(volIn.value/100)*1.5:0,t,.4);
     const w=Math.max(0,wind);
     const wf=winter?1+cur.rain*.5:1;
@@ -636,16 +667,22 @@ else{
       fc-=1;}
     if(Math.random()<fireAmt*.22*step)burst(t+Math.random()*step,M.white,'bandpass',900,1.5,.2*fireAmt,.05,.3,M.bus.fire);
   }
+  let offT;
   function setSound(v){
     soundOn=v;sndBtn.setAttribute('aria-pressed',v);sndBtn.textContent=v?'Sound on':'Sound';
+    clearTimeout(offT);
     if(v){if(!AC)initAudio();AC.resume();}
-    if(AC)M.master.gain.setTargetAtTime(v?(volIn.value/100)*1.5:0,AC.currentTime,.3);
+    if(!AC)return;
+    M.master.gain.setTargetAtTime(v?(volIn.value/100)*1.5:0,AC.currentTime,.3);
+    // once the fade is done, stop the whole graph (looping noise, oscillators) instead of running it silently
+    if(!v)offT=setTimeout(()=>{if(!soundOn&&!OFF)AC.suspend();},1800);
   }
   sndBtn.addEventListener('click',()=>setSound(!soundOn));
   volIn.addEventListener('input',()=>{volOut.textContent=volIn.value+'%';});
   document.addEventListener('visibilitychange',()=>{if(!AC)return;if(document.hidden)AC.suspend();else if(soundOn)AC.resume();});
   window.__rms=()=>{if(!M.an)return -1;const a=new Float32Array(M.an.fftSize);M.an.getFloatTimeDomainData(a);let s=0;for(const x of a)s+=x*x;return Math.sqrt(s/a.length);};
   window.__bolt=()=>onBolt();
+  window.__audioState=()=>AC?AC.state:'none';
 
   var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let last=performance.now(),t0=last;
@@ -661,15 +698,18 @@ else{
     stepWeather(dt,live?86400:lenIn.value*60);
     const wind=.55+.25*Math.sin(t*.05)+.2*Math.sin(t*.13+1.)+cur.dark*.6;
     audioTick(dt,wind);
+    drift+=wind*dt;
+    if(glOK){
     gl.uniform2f(U.uRes,cv.width,cv.height);
-    gl.uniform1f(U.uTime,reduce?0:t);
+    gl.uniform1f(U.uTime,reduce?0:t%TP);
     gl.uniform1f(U.uTod,tod);
     gl.uniform1f(U.uSeed,(seed%997)*.731);
     gl.uniform1f(U.uWind,wind);
     gl.uniform1f(U.uMoon,((dayCount%29.5)/29.5+.5)%1);
-    drift+=wind*dt;gl.uniform1f(U.uWinter,winter?1:0);gl.uniform1f(U.uDrift,reduce?0:drift);
+    gl.uniform1f(U.uWinter,winter?1:0);gl.uniform1f(U.uDrift,reduce?0:drift%DP);gl.uniform1fv(U.uCO,cloudOff(reduce?0:drift));
     gl.uniform1f(U.uCov,cur.cov);gl.uniform1f(U.uRain,cur.rain);gl.uniform1f(U.uDark,cur.dark);gl.uniform1f(U.uFlash,Math.min(1,flash));
     gl.drawArrays(gl.TRIANGLES,0,3);
+    }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -697,14 +737,14 @@ else{
     function render(t,w,h){
       if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
       gl.viewport(0,0,w,h);
-      gl.uniform2f(U.uRes,w,h);gl.uniform1f(U.uTime,t);gl.uniform1f(U.uTod,at(A.tod,t)%1);
+      gl.uniform2f(U.uRes,w,h);gl.uniform1f(U.uTime,t%TP);gl.uniform1f(U.uTod,at(A.tod,t)%1);
       gl.uniform1f(U.uSeed,(seed%997)*.731);gl.uniform1f(U.uWind,at(A.wind,t));gl.uniform1f(U.uMoon,.03);
-      gl.uniform1f(U.uWinter,winter?1:0);gl.uniform1f(U.uDrift,at(A.drift,t));
+      gl.uniform1f(U.uWinter,winter?1:0);gl.uniform1f(U.uDrift,at(A.drift,t)%DP);gl.uniform1fv(U.uCO,cloudOff(at(A.drift,t)));
       gl.uniform1f(U.uCov,at(A.cov,t));gl.uniform1f(U.uRain,at(A.rain,t));gl.uniform1f(U.uDark,at(A.dark,t));gl.uniform1f(U.uFlash,flashAt(t));
       gl.drawArrays(gl.TRIANGLES,0,3);
     }
     return {
-      bolts,
+      bolts,A,
       still(t,w,h){render(t,w,h);},
       frames(a,b,fps,w,h){
         const n=w*h;if(!px||px.length!==n*4){px=new Uint8Array(n*4);}

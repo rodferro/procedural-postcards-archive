@@ -1,6 +1,6 @@
 # Procedural Postcards
 
-Ambient pixel-art landscapes generated entirely by code: no image assets, no audio samples, no AI. The first scene is a mountain lake with a winter-cabin season. Videos rendered from it are published on the YouTube channel **Made of Math** (@WorldsMadeOfMath) as the "Procedural Postcards" series.
+Ambient pixel-art landscapes generated entirely by code: no image assets, no audio samples, no AI. The first scene is a mountain lake with a winter-cabin season. Videos rendered from it are published on the YouTube channel **Worlds Made of Math** (@WorldsMadeOfMath) as the "Procedural Postcards" series.
 
 ## Layout
 
@@ -43,8 +43,10 @@ playwright install chromium
 
 ### Hard-won lessons (keep these)
 - **Keep noise inputs small.** The seed only shifts noise by a small offset (`SO`, under 40 units), and lattice hashes wrap with `mod(i, 289.)` / `mod(i, 512.)`. Large inputs lose float precision on some phone GPUs and break the noise into hard-edged rectangular blocks (seen on an Android phone).
+- **That includes time and drift.** Both grow forever in an ambient page left open for hours, so JS sends them wrapped (`t % TP`, `drift % DP`, both 5780) and the shader never multiplies them raw. Write `cyc(k, per)` instead of `uTime*k` (and `dcyc` for `uDrift*k`): it returns the product modulo `per`, with `k` nudged so the wrap is seamless. Use `per = TAU` inside `sin()`, `1.` inside `fract()`, and `289.` for `n2` coordinates or hashed cells (wrap the cell with `mod(ci, 289.)` before hashing). Clouds use `fbm2`, which does not repeat, so JS passes each octave's drift offset already wrapped in `uCO`. Changing `TP`/`DP` means changing them in both places.
 - **Never write `uTime * uWind`.** Wind changes over time, so the time×wind product makes drift speed swing and even reverse after a few minutes. Anything that drifts with the wind (clouds, water, snow) uses `uDrift`, which JS accumulates as `drift += wind * dt`.
-- **Mountain shading is diagonal.** Lit vs shadow is decided by casting toward the sun (`farH(q.x + sunSide*.035) < q.y + .022`). Per-column slope tests produced vertical stripes, especially in portrait.
+- **Mountain shading is diagonal.** Lit vs shadow is decided by casting toward the light (`farH(q.x + lightSide*.035) < q.y + .022`). Per-column slope tests produced vertical stripes, especially in portrait.
+- **Shading crossfades, it never flips.** The light switches between sun and moon (which sit on opposite sides) and passes overhead at noon and midnight. `lightK` fades to 0 at those moments and shaded surfaces use `litF(lit)` (`mix(shadow, lit, litF(...))`), so both sides meet at a mid tone. A hard `sign()` made every mountain and pine swap its lit side in one frame.
 - **Cloud band edges are roughened with `fbm1`.** A fixed height cutoff (or smooth `n1`) made ruler-straight or sine-wave edges.
 
 ### Weather
@@ -54,7 +56,7 @@ playwright install chromium
 - Every element has its own bus (`M.bus.wind`, `water`, `rain`, `thunder`, `birds`, `insects`, `fire`) feeding `M.master`, and then a compressor. Birds and insects additionally pass through `M.life` (7 kHz lowpass plus a short generated-reverb send). New sounds must go to a bus so the **Sound mixer** sliders (0–200%, saved in localStorage as `pp-mix`) control them.
 - `audioTick` runs at 10 Hz and schedules one-shot events (chirps, crickets, rain ticks, fire crackles) slightly ahead using `AC.currentTime`.
 - The user tuned these by ear, so check before changing them: winter wind is pitched slightly *higher* than summer (×1.15; a lower pitch read as a rumble), the fire is a soft ~900 Hz breathing hiss plus louder crackles (a low brown-noise roar also read as rumble), and crickets use Hann-windowed pulses with a slight pitch drop.
-- Audio needs a user gesture (the Sound button), and it suspends when the tab is hidden.
+- Audio needs a user gesture (the Sound button). The context suspends when the tab is hidden, and about 2 s after Sound is turned off (after the fade); `audioTick` schedules nothing while Sound is off.
 
 ### Video export
 - `window.__video(seconds, {winter, plan})` switches the page into a deterministic mode. It stops the live loop, precomputes a scripted day at 10 Hz (time of day from 0.19 through one full cycle, weather eased per `plan`, seeded lightning), and returns `{ frames(a, b, fps, w, h), audio(sr), pcmChunk(i, size), still(t, w, h), bolts }`.
@@ -64,7 +66,7 @@ playwright install chromium
 - Episode #1 used seed 1187, 10 minutes, 30 fps, and this chapter timing: 0:00 pre-dawn, 0:36 sunrise, 1:48 clouds, 2:42 rain, 3:18 storm, 3:54 storm passes, 5:00 clearing, 5:36 sunset, 6:18 night.
 
 ### Debug hooks
-`window.__wx(state)` snaps the weather, `window.__setTod(x)` sets the time of day, `window.__rms()` reads the output level after Sound is on, and `window.__bolt()` triggers thunder.
+`window.__wx(state)` snaps the weather, `window.__setTod(x)` sets the time of day, `window.__rms()` reads the output level after Sound is on, `window.__audioState()` returns the AudioContext state, and `window.__bolt()` triggers thunder. Headless Chromium may not advance the audio clock (`__rms()` stays 0 and a suspended context never resumes), so check live audio in a real browser and use the offline export render for headless checks.
 
 ## Conventions
 
