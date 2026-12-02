@@ -539,11 +539,19 @@ else{
   function setLive(v){live=v;liveBtn.setAttribute('aria-pressed',v);}
   liveBtn.addEventListener('click',()=>setLive(!live));
 
-  let idleT;
-  const wake=()=>{ui.classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>ui.classList.add('idle'),6000);};
-  ['pointermove','keydown'].forEach(e=>addEventListener(e,wake));
+  // The panel fades after 6 s without input, but not while keyboard focus is in it or the mixer is open
+  // (:focus-visible, because Chrome leaves focus on a button clicked with the mouse, which shouldn't pin the panel).
+  // Clicking the scene hides it until the next click or key press (moving the mouse doesn't bring it back).
+  let idleT,held=false;
+  const mixD=ui.querySelector('details.mix');
+  const busy=()=>mixD.open||!!ui.querySelector(':focus-visible');
+  const arm=()=>{clearTimeout(idleT);idleT=setTimeout(()=>{if(busy())arm();else ui.classList.add('idle');},6000);};
+  const wake=()=>{held=false;ui.classList.remove('idle');arm();};
+  addEventListener('pointermove',()=>{if(!held)wake();});
+  addEventListener('keydown',wake);
   ui.addEventListener('pointerdown',wake);
-  cv.addEventListener('click',()=>{if(ui.classList.contains('idle'))wake();else{clearTimeout(idleT);ui.classList.add('idle');}});
+  ui.addEventListener('focusout',arm);mixD.addEventListener('toggle',arm);
+  cv.addEventListener('click',()=>{if(ui.classList.contains('idle'))wake();else{clearTimeout(idleT);held=true;ui.classList.add('idle');}});
   wake();
 
   // ---------- procedural nature audio (Web Audio, no samples) ----------
