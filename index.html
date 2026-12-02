@@ -10,14 +10,16 @@
    PICTURE: full-bleed pixel-art mountain lake, rendered by one fragment shader
    COLOUR and TYPE: the sky owns colour; UI is translucent ink glass, Silkscreen for the title
    LAYOUT: canvas fills the screen, small control card bottom-left, fades when idle */
-@import url('https://fonts.googleapis.com/css2?family=Silkscreen&family=Inter:wght@400;600&display=swap');
+/* Silkscreen by Jason Kottke, SIL Open Font License 1.1 (latin subset, inlined so the page needs no network) */
+@font-face{font-family:Silkscreen;font-display:swap;src:url(data:font/woff2;base64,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) format('woff2')}
 :root{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:#05070d;overflow:hidden}
-canvas{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+canvas{position:fixed;left:0;bottom:0;image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 .ui{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));width:min(300px,calc(100vw - 28px));
   padding:14px 16px 12px;border-radius:12px;background:rgba(8,10,20,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
-  color:#e9ecf5;font:14px/1.4 Inter,system-ui,sans-serif;transition:opacity .8s;border:1px solid rgba(255,255,255,.08)}
+  color:#e9ecf5;font:14px/1.4 system-ui,sans-serif;transition:opacity .8s;border:1px solid rgba(255,255,255,.08);
+  max-height:calc(100vh - 28px);overflow-y:auto}
 .ui.idle{opacity:0;pointer-events:none}
 h1{font:400 17px/1.1 Silkscreen,monospace;margin:0 0 2px;letter-spacing:.02em}
 .sub{margin:0 0 10px;color:#9aa3bd;font-size:13px}
@@ -26,9 +28,9 @@ h1{font:400 17px/1.1 Silkscreen,monospace;margin:0 0 2px;letter-spacing:.02em}
 .row output{flex:0 0 52px;text-align:right;font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}
 input[type=range]{flex:1;accent-color:#ffb36b;height:28px}
 .btns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-select{flex:1;min-height:36px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:#fff;font:14px Inter,system-ui,sans-serif;padding:0 8px}
+select{flex:1;min-height:36px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:#fff;font:14px system-ui,sans-serif;padding:0 8px}
 option{color:#000}
-button{flex:1;min-height:40px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:#fff;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+button{flex:1;min-height:40px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer}
 button:hover{background:rgba(255,255,255,.16)}
 button[aria-pressed=true]{background:#ffb36b;color:#1a0f05;border-color:#ffb36b}
 button:focus-visible,input:focus-visible{outline:2px solid #ffd7a8;outline-offset:2px}
@@ -36,14 +38,13 @@ button:focus-visible,input:focus-visible{outline:2px solid #ffd7a8;outline-offse
 .mix summary{cursor:pointer;color:#b8c0d8;font-size:13px;padding:6px 0;min-height:32px}
 .mix summary:focus-visible{outline:2px solid #ffd7a8;outline-offset:2px}
 #mixReset{width:100%;min-height:34px;margin-top:4px;font-weight:400;font-size:13px}
-.ui{max-height:calc(100vh - 28px);overflow-y:auto}
 .hint{margin:8px 0 0;color:#7c849c;font-size:12px}
-.err{position:fixed;inset:0;display:none;place-items:center;color:#ccd;font:15px Inter,sans-serif;padding:24px;text-align:center}
+.err{position:fixed;inset:0;display:none;place-items:center;color:#ccd;font:15px system-ui,sans-serif;padding:24px;text-align:center}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div class="err" id="err">This postcard needs WebGL2, which this browser doesn't seem to offer.</div>
+<div class="err" id="err"></div>
 <div class="ui" id="ui">
   <h1>Procedural Postcards</h1>
   <p class="sub" id="seedLabel">Mountain lake · seed —</p>
@@ -106,9 +107,8 @@ float pine(vec2 q,vec2 b,float h,float w,float id,float swayAmt){
 }
 
 float farH(float x){return hy+.07+.30*ridge1(x*1.4+3.);}
-float r0(float x){return 1.-abs(n1(x*1.4+3.)*2.-1.);}
-float farS(float x){float e=.012;return r0(x+e)-r0(x-e);}
 float midH(float x){return hy+.035+.12*fbm1(x*2.6+40.);}
+float shoreY(float x){return .05+.02*fbm1(x*7.+5.);} // top of the near bank
 
 vec3 sky(vec2 q){
   float t=clamp((q.y-hy)/(1.-hy),0.,1.);
@@ -153,7 +153,7 @@ vec3 sky(vec2 q){
   }
   // overcast blanket
   vec3 oc=mix(vec3(.07,.08,.11),vec3(.52,.55,.6),dayAmt)*(1.-uDark*.45)+uFlash*.5;
-  c=mix(c,oc,smoothstep(.55,1.,uCov)*smoothstep(hy+.0,hy+.4,q.y)*.8);
+  c=mix(c,oc,smoothstep(.55,1.,uCov)*smoothstep(hy,hy+.4,q.y)*.8);
   return c;
 }
 
@@ -186,7 +186,7 @@ vec3 world(vec2 q,bool refl){
       float hh=hash21(vec2(ci,fr+1.));
       float cx=(ci+.5+(hh-.5)*.6)*w;
       float th=(fr<.5?.03:.04)+(fr<.5?.04:.065)*hash21(vec2(ci,fr+5.))*smoothstep(.38,.7,dens);
-      float m=pine(q,vec2(cx,hy-.002+fr*-.0),th,th*.32,ci+fr*99.,.0025);
+      float m=pine(q,vec2(cx,hy-.002),th,th*.32,ci+fr*99.,.0025);
       if(m>0.){
         float lf=litF((q.x-cx)*lightSide>0.);
         vec3 tc=fr<.5?vec3(.10,.20,.17):vec3(.07,.15,.11);
@@ -247,7 +247,7 @@ void main(){
   skyZ+=uFlash*vec3(.5,.55,.7);skyH+=uFlash*vec3(.6,.65,.8);L+=uFlash*.6;
 
   vec3 col;
-  float shore=.05+.02*fbm1(q.x*7.+5.);
+  float shore=shoreY(q.x);
   if(q.y>=hy){
     col=world(q,false);
   }else{
@@ -325,7 +325,7 @@ void main(){
   if(uWinter>.5){
     float cs=fs*1.9;
     float cabX=aspect*(aspect<1.?.6:.66);
-    float baseY=.05+.02*fbm1(cabX*7.+5.)-.004;
+    float baseY=shoreY(cabX)-.004;
     float w=.075*cs,wh=.04*cs,rh=.034*cs,ov=.008*cs;
     float lx=q.x-cabX,ly=q.y-baseY;
     float glow=clamp(1.15-dayAmt*1.25+uDark*.5,0.,1.);
@@ -396,9 +396,9 @@ void main(){
       sp.x+=dcyc((.04+fk*.03)*sc,289.)+sin(cyc(.6,TAU)+sp.y*(TAU*4./289.)+fk)*.6;
       vec2 ci=mod(floor(sp),289.);
       if(hash21(ci+fk*17.+uSeed)<uRain*(.09+fk*.05)){
-        vec2 fp=fract(sp)-vec2(.2,.2)-.6*vec2(hash21(ci+3.),hash21(ci+9.));
-        float d=length(fp*H/sc);
-        if(d<(fk<1.5?.6:1.1)) col=mix(col,vec3(.96,.97,1.)*max(L,vec3(.32)),.9-fk*.1);
+        vec2 fo=fract(sp)-vec2(.2,.2)-.6*vec2(hash21(ci+3.),hash21(ci+9.));
+        float fd=length(fo*H/sc);
+        if(fd<(fk<1.5?.6:1.1)) col=mix(col,vec3(.96,.97,1.)*max(L,vec3(.32)),.9-fk*.1);
       }
     }
   }
@@ -430,12 +430,13 @@ void main(){
 <script>
 {
 const cv=document.getElementById('c');
+// shows a message in place of the scene and hides the control panel, which would do nothing
+const fail=msg=>{const e=document.getElementById('err');e.textContent=msg;e.style.display='grid';document.getElementById('ui').style.display='none';};
 const gl=cv.getContext('webgl2',{antialias:false,powerPreference:'low-power'});
-if(!gl){document.getElementById('err').style.display='grid';}
+if(!gl){fail("This postcard needs WebGL2, which this browser doesn't seem to offer.");}
 else{
   const vs=`#version 300 es
   void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
-  const fail=msg=>{const e=document.getElementById('err');e.textContent=msg;e.style.display='grid';document.getElementById('ui').style.display='none';};
   const U={};
   // Builds the program. Runs again after a lost context is restored (mobile browsers drop it under memory pressure).
   function setupGL(){
@@ -465,61 +466,70 @@ else{
   const prng=s=>()=>{s=s+0x6D2B79F5|0;let x=Math.imul(s^s>>>15,1|s);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296;};
   const ui=$('ui'),todIn=$('tod'),todOut=$('todOut'),lenIn=$('len'),lenOut=$('lenOut'),liveBtn=$('liveBtn');
   let seed, tod=.70, dayCount=12, live=false;
+  // reduced motion: time stays frozen unless the user scrubs it (or picks Real clock), no lightning, steady wind
+  let reduce=false;{const mq=matchMedia('(prefers-reduced-motion: reduce)');reduce=mq.matches;mq.addEventListener?.('change',e=>{reduce=e.matches;});}
   const pad=n=>String(n).padStart(2,'0');
   const fmt=t=>{const m=Math.floor(t*1440)%1440;return pad(Math.floor(m/60))+':'+pad(m%60);};
 
   // weather state machine
   const WX={clear:{cov:.08,rain:0,dark:0,label:'Clear'},cloudy:{cov:.6,rain:0,dark:.14,label:'Cloudy'},
-    rain:{cov:1,rain:.65,dark:.42,label:'Rain'},storm:{cov:1,rain:1,dark:.64,label:'Storm'}};
+    rain:{cov:1,rain:.65,dark:.42,label:'Rain'},storm:{cov:1,rain:1,dark:.64,label:'Storm'},
+    flurries:{cov:.65,rain:.3,dark:.12,label:'Flurries'}}; // flurries: scripted renders only
   const NEXT={clear:[['clear',.3],['cloudy',.7]],cloudy:[['clear',.4],['cloudy',.2],['rain',.4]],
     rain:[['cloudy',.5],['rain',.25],['storm',.25]],storm:[['rain',1]]};
   let wState='clear',wMode='auto',wLeft=60,flash=0;
-  const cur={cov:.08,rain:0,dark:0};
+  const cur={cov:.08,rain:0,dark:0},WK=['cov','rain','dark'];
+  // Shared by the live loop and the video export, so an export matches what the page shows.
+  const windAt=(t,dark)=>.55+.25*Math.sin(t*.05)+.2*Math.sin(t*.13+1)+dark*.6;
+  // ease weather values toward the target with a 7 s time constant; snap when close so uRain etc. reach exactly 0
+  const easeTo=(c,tg,dt)=>{const k=1-Math.exp(-dt/7);for(const key of WK){c[key]+=(tg[key]-c[key])*k;if(Math.abs(tg[key]-c[key])<1e-3)c[key]=tg[key];}};
+  const seedU=()=>(seed%997)*.731;
+  const writeHash=()=>{try{history.replaceState(null,'','#seed'+seed+(winter?'-winter':''));}catch(e){}};
   const pick=s=>{let r=Math.random();for(const[n,p]of NEXT[s]){if((r-=p)<=0)return n;}return s;};
   const wxSel=$('wx');
   let winter=false,drift=0;
-  WX.flurries={cov:.65,rain:.3,dark:.12,label:'Flurries'};
   const wxName=k=>winter?({rain:'Snow',storm:'Blizzard',flurries:'Flurries'}[k]||WX[k].label):WX[k].label;
   const updLabel=()=>{$('seedLabel').textContent=(winter?'Winter cabin':'Mountain lake')+' · seed '+seed+' · '+wxName(wMode==='auto'?wState:wMode);};
   function setSeason(w){
     winter=w;$('season').value=w?'winter':'summer';
     wxSel.querySelector('[value=rain]').textContent=w?'Snow':'Rain';
     wxSel.querySelector('[value=storm]').textContent=w?'Blizzard':'Storm';
-    updLabel();try{history.replaceState(null,'','#seed'+seed+(w?'-winter':''));}catch(e){}
+    updLabel();writeHash();
   }
   wxSel.addEventListener('change',()=>{wMode=wxSel.value;updLabel();});
   function stepWeather(dt,dayLenSec){
     if(wMode==='auto'){wLeft-=dt;if(wLeft<=0){wState=pick(wState);wLeft=Math.max(40,(.06+Math.random()*.12)*dayLenSec);updLabel();}}
-    const tg=WX[wMode==='auto'?wState:wMode],k=1-Math.exp(-dt/7);
-    for(const key in cur){cur[key]+=(tg[key]-cur[key])*k;if(Math.abs(tg[key]-cur[key])<1e-3)cur[key]=tg[key];}
+    easeTo(cur,WX[wMode==='auto'?wState:wMode],dt);
     flash*=Math.exp(-dt*9);
     if(!reduce&&!winter&&(wMode==='auto'?wState:wMode)==='storm'&&cur.rain>.8&&Math.random()<dt*.12){
       flash=1;onBolt();if(Math.random()<.6)setTimeout(()=>{flash=Math.max(flash,.8);},90+Math.random()*120);}
   }
-  window.__wx=m=>{wMode=m;wxSel.value=m;Object.assign(cur,WX[m]);updLabel();};
+  window.__wx=m=>{wMode=m;if(!wxSel.querySelector(`[value="${m}"]`))wxSel.add(new Option(wxName(m),m)); // e.g. flurries
+    wxSel.value=m;if(WX[m])for(const key of WK)cur[key]=WX[m][key];updLabel();};
 
-  function setSeed(s){
-    seed=s;updLabel();
-    try{history.replaceState(null,'','#seed'+s+(winter?'-winter':''));}catch(e){}
-  }
-  const m=/seed(\d+)/.exec(location.hash);
-  const startWinter=/winter/.test(location.hash);
-  setSeed(m?+m[1]:Math.floor(Math.random()*9000)+1000);
+  function setSeed(s){seed=s;updLabel();writeHash();}
+  const randomSeed=()=>Math.floor(Math.random()*9000)+1000;
+  // #seed1187 or #seed1187-winter; also follows hash edits in the address bar
+  const fromHash=()=>{const m=/seed(\d+)/.exec(location.hash);seed=m?+m[1]:randomSeed();setSeason(/winter/.test(location.hash));};
   $('season').addEventListener('change',e=>setSeason(e.target.value==='winter'));
-  setSeason(startWinter);
+  addEventListener('hashchange',fromHash);
+  fromHash();
 
   function resize(){
     const dpr=window.devicePixelRatio||1;
     const w=innerWidth*dpr,h=innerHeight*dpr;
     const px=Math.max(1,Math.round(Math.sqrt(w*h/62000)));
     cv.width=Math.ceil(w/px);cv.height=Math.ceil(h/px);
+    // exactly px device pixels per canvas pixel (an even pixel grid); the canvas is anchored bottom-left and
+    // overhangs the window by less than one canvas pixel at the top and right
+    cv.style.width=cv.width*px/dpr+'px';cv.style.height=cv.height*px/dpr+'px';
     gl.viewport(0,0,cv.width,cv.height);
   }
   addEventListener('resize',resize);resize();
 
   todIn.addEventListener('input',()=>{tod=todIn.value/1440;if(live)setLive(false);});
   lenIn.addEventListener('input',()=>{lenOut.textContent=lenIn.value+' min';});
-  $('newBtn').addEventListener('click',()=>setSeed(Math.floor(Math.random()*9000)+1000));
+  $('newBtn').addEventListener('click',()=>setSeed(randomSeed()));
   function setLive(v){live=v;liveBtn.setAttribute('aria-pressed',v);}
   liveBtn.addEventListener('click',()=>setLive(!live));
 
@@ -535,14 +545,18 @@ else{
   let rand=Math.random;
   let AC=null,soundOn=false,M={};
   const MIXK=[['wind','Wind'],['water','Water'],['rain','Rain'],['thunder','Thunder'],['birds','Birds'],['insects','Crickets'],['fire','Fire']];
-  let mix={};try{mix=JSON.parse(localStorage.getItem('pp-mix')||'{}')||{};}catch(e){}
-  $('mixer').innerHTML=MIXK.map(([k,l])=>`<div class="row"><label for="mx-${k}">${l}</label><input id="mx-${k}" type="range" min="0" max="200" step="5" value="${mix[k]??100}"><output id="mo-${k}">${mix[k]??100}%</output></div>`).join('')+'<button id="mixReset" type="button">Reset mix</button>';
+  let mix={};try{mix=JSON.parse(localStorage.getItem('pp-mix')||'{}');}catch(e){}
+  if(!mix||typeof mix!=='object')mix={};
+  const mixV=k=>typeof mix[k]==='number'&&isFinite(mix[k])?Math.min(200,Math.max(0,mix[k])):100; // ignore bad saved values
+  $('mixer').innerHTML=MIXK.map(([k,l])=>`<div class="row"><label for="mx-${k}">${l}</label><input id="mx-${k}" type="range" min="0" max="200" step="5" value="${mixV(k)}"><output id="mo-${k}">${mixV(k)}%</output></div>`).join('')+'<button id="mixReset" type="button">Reset mix</button>';
   const setMix=(k,v)=>{mix[k]=v;$('mx-'+k).value=v;$('mo-'+k).textContent=v+'%';if(M.bus)M.bus[k].gain.setTargetAtTime(v/100,AC.currentTime,.05);
     try{localStorage.setItem('pp-mix',JSON.stringify(mix));}catch(e){}};
   for(const[k]of MIXK)$('mx-'+k).addEventListener('input',e=>setMix(k,+e.target.value));
   $('mixReset').addEventListener('click',()=>{for(const[k]of MIXK)setMix(k,100);});
   const volIn=$('vol'),volOut=$('volOut'),sndBtn=$('sndBtn');
-  let OFF=false;
+  let OFF=false; // true while rendering offline for the video export
+  const filt=(type,f,Q)=>{const b=AC.createBiquadFilter();b.type=type;b.frequency.value=f;if(Q)b.Q.value=Q;return b;};
+  const gain=v=>{const g=AC.createGain();g.gain.value=v;return g;};
   function initAudio(ctx){
     AC=ctx||new (window.AudioContext||window.webkitAudioContext)();
     const sr=AC.sampleRate,len=sr*4;
@@ -554,13 +568,11 @@ else{
     const master=AC.createGain();master.gain.value=0;
     const comp=AC.createDynamicsCompressor();comp.threshold.value=-14;
     master.connect(comp).connect(AC.destination);M.master=master;
-    M.bus={};for(const[k]of MIXK){const g=AC.createGain();g.gain.value=(mix[k]??100)/100;g.connect(master);M.bus[k]=g;}
+    M.bus={};for(const[k]of MIXK){const g=AC.createGain();g.gain.value=mixV(k)/100;g.connect(master);M.bus[k]=g;}
     const an=AC.createAnalyser();an.fftSize=1024;comp.connect(an);M.an=an;
     const loop=(buf,pan)=>{const s=AC.createBufferSource();s.buffer=buf;s.loop=true;s.start(0,rand()*3.5);
       const p=AC.createStereoPanner();p.pan.value=pan;s.connect(p);return p;};
     const chain=(...n)=>{for(let i=0;i<n.length-1;i++)n[i].connect(n[i+1]);return n[n.length-1];};
-    const filt=(type,f,Q)=>{const b=AC.createBiquadFilter();b.type=type;b.frequency.value=f;if(Q)b.Q.value=Q;return b;};
-    const gain=v=>{const g=AC.createGain();g.gain.value=v;return g;};
     // wind: two decorrelated brown-noise bands
     M.wind=[-.6,.6].map(pan=>{const bp=filt('bandpass',400,.6),g=gain(0);chain(loop(brown,pan),bp,g,M.bus.wind);return{bp,g};});
     // rain: hiss in two channels
@@ -590,17 +602,16 @@ else{
       next:0,rest:0,th:i/7,amp:.004+.032*dist*dist};});
     M.fire=gain(0);chain(loop(white,.3),filt('highpass',350),filt('bandpass',900,.6),M.fire,M.bus.fire);
     M.fireHiss=gain(0);chain(loop(white,.3),filt('highpass',3200),M.fireHiss,M.bus.fire);
-    M.ref={gain,filt};
   }
   const SPECIES=[
     {f:3200,n:[3,6],dur:.07,gap:.05,sw:[1,1.4,.9],step:.06,amp:.05},
     {f:2400,n:[2,3],dur:.24,gap:.12,sw:[1.2,1,.82],step:-.08,amp:.045},
     {f:4300,n:[6,10],dur:.03,gap:.022,sw:[.9,1.3,1],step:0,amp:.035},
     {f:1900,n:[1,2],dur:.4,gap:.3,sw:[.95,1.05,.9],step:.12,amp:.04}];
-  function voice(t0,pan,dest){const o=AC.createOscillator(),g=AC.createGain(),p=AC.createStereoPanner();
+  function voice(pan,dest){const o=AC.createOscillator(),g=AC.createGain(),p=AC.createStereoPanner();
     o.type='sine';g.gain.value=0;p.pan.value=pan;o.connect(g).connect(p).connect(dest||M.bus.birds);return{o,g};}
   function chirp(t0,pan,sp,dist){
-    const{o,g}=voice(t0,pan);const n=sp.n[0]+Math.floor(rand()*(sp.n[1]-sp.n[0]+1));let t=t0;
+    const{o,g}=voice(pan);const n=sp.n[0]+Math.floor(rand()*(sp.n[1]-sp.n[0]+1));let t=t0;
     const base=sp.f*(.94+rand()*.12);
     for(let i=0;i<n;i++){const f0=base*(1+sp.step*i),d=sp.dur;
       o.frequency.setValueAtTime(f0*sp.sw[0],t);o.frequency.exponentialRampToValueAtTime(f0*sp.sw[1],t+d*.5);
@@ -621,18 +632,18 @@ else{
     }
     o.start(t0);o2.start(t0);o.stop(t+.01);o2.stop(t+.01);
   }
-  function burst(t0,buf,type,f,Q,amp,dur,pan,dest){const s=AC.createBufferSource();s.buffer=buf;const b=M.ref.filt(type,f,Q);
+  function burst(t0,buf,type,f,Q,amp,dur,pan,dest){const s=AC.createBufferSource();s.buffer=buf;const b=filt(type,f,Q);
     const g=AC.createGain();g.gain.value=0;const p=AC.createStereoPanner();p.pan.value=pan;
     g.gain.setValueAtTime(amp,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
-    s.connect(b).connect(g).connect(p).connect(dest||M.master);s.start(t0,rand()*3);s.stop(t0+dur+.02);}
-  function plop(t0){const{o,g}=voice(t0,rand()*1.4-.7,M.bus.water);o.frequency.setValueAtTime(380,t0);o.frequency.exponentialRampToValueAtTime(1300,t0+.06);
+    s.connect(b).connect(g).connect(p).connect(dest);s.start(t0,rand()*3);s.stop(t0+dur+.02);}
+  function plop(t0){const{o,g}=voice(rand()*1.4-.7,M.bus.water);o.frequency.setValueAtTime(380,t0);o.frequency.exponentialRampToValueAtTime(1300,t0+.06);
     g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.05,t0+.005);g.gain.exponentialRampToValueAtTime(.0001,t0+.14);o.start(t0);o.stop(t0+.16);}
   function onBolt(delay=0){ // delay: seconds from now until the flash
     if(!AC||!soundOn)return;
     const near=rand()<.35,t0=AC.currentTime+delay+(near?.25+rand()*.7:1.5+rand()*3),dur=near?5+rand()*2:4+rand()*3;
     if(near)burst(t0,M.white,'highpass',1400,0,.35,.25,rand()*.8-.4,M.bus.thunder);
     const s=AC.createBufferSource();s.buffer=M.brown;s.loop=true;
-    const lp=M.ref.filt('lowpass',near?900:380);lp.frequency.setValueAtTime(near?900:380,t0);lp.frequency.exponentialRampToValueAtTime(80,t0+dur);
+    const lp=filt('lowpass',near?900:380);lp.frequency.setValueAtTime(near?900:380,t0);lp.frequency.exponentialRampToValueAtTime(80,t0+dur);
     const g=AC.createGain();g.gain.value=0;const N=96,c=new Float32Array(N);
     for(let i=0;i<N;i++){const x=i/(N-1);c[i]=(x<.03?x/.03:1)*Math.pow(1-x,1.5)*(.5+.5*rand())*(near?1.1:.6);}c[N-1]=0;
     g.gain.setValueCurveAtTime(c,t0,dur);s.connect(lp).connect(g).connect(M.bus.thunder);s.start(t0,rand()*2);s.stop(t0+dur+.1);
@@ -660,7 +671,7 @@ else{
       tr.lvl.gain.setTargetAtTime((tr.lv||0)*nightAmt,t,1.5);}
     let k=(winter?0:cur.rain)*14*step;while(k>0){if(rand()<k)burst(t+rand()*step,M.white,'bandpass',2500+rand()*2500,2,.04+rand()*.05,.03,rand()*1.8-.9,M.bus.rain);k-=1;}
     if(!winter&&cur.rain<.1&&rand()<.05*step)plop(t+.05);
-    // crackling fire by the cabin: soft roar, hiss, crackles and the odd pop
+    // crackling fire by the cabin: a soft ~900 Hz breathing hiss, a high hiss, crackles and the odd pop
     const fireAmt=winter?.6+.4*(1-day):0;
     M.fire.gain.setTargetAtTime(fireAmt*(.006+.008*rand()),t,.18);
     M.fireHiss.gain.setTargetAtTime(fireAmt*(.004+.006*rand()),t,.15);
@@ -688,7 +699,6 @@ else{
   window.__bolt=()=>onBolt();
   window.__audioState=()=>AC?AC.state:'none';
 
-  var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let last=performance.now(),t0=last;
   let VIDEO=false;
   function frame(now){
@@ -706,14 +716,14 @@ else{
     if(document.activeElement!==todIn&&+todIn.value!==tv) todIn.value=tv;
     if(todOut.textContent!==ts) todOut.textContent=ts;
     stepWeather(dt,live?86400:lenIn.value*60);
-    const wind=.55+.25*Math.sin(t*.05)+.2*Math.sin(t*.13+1.)+cur.dark*.6;
+    const wind=windAt(reduce?0:t,cur.dark);
     audioTick(dt,wind);
     drift+=wind*dt;
     if(glOK){
     gl.uniform2f(U.uRes,cv.width,cv.height);
     gl.uniform1f(U.uTime,reduce?0:t%TP);
     gl.uniform1f(U.uTod,tod);
-    gl.uniform1f(U.uSeed,(seed%997)*.731);
+    gl.uniform1f(U.uSeed,seedU());
     gl.uniform1f(U.uWind,wind);
     gl.uniform1f(U.uMoon,((dayCount%29.5)/29.5+.5)%1);
     gl.uniform1f(U.uWinter,winter?1:0);gl.uniform1f(U.uDrift,reduce?0:drift%DP);gl.uniform1fv(U.uCO,cloudOff(reduce?0:drift));
@@ -725,6 +735,7 @@ else{
   window.__setTod=v=>{tod=v;};
 
   // ---------- deterministic video export: one scripted day ----------
+  // One-way: stops the live loop and, once audio() runs, replaces the live audio graph. Reload to get the page back.
   window.__video=(DUR=600,opts={})=>{
     setSeason(!!opts.winter);
     VIDEO=true;
@@ -732,22 +743,23 @@ else{
     const rnd=prng(0x2545F491^Math.imul(seed,0x9E3779B1)); // lightning schedule, different for every seed
     const plan=opts.plan||[[0,'clear'],[.18,'cloudy'],[.27,'rain'],[.33,'storm'],[.39,'rain'],[.45,'cloudy'],[.5,'clear']];
     const nameAt=f=>{let s='clear';for(const[a,n]of plan)if(f>=a)s=n;return s;};
-    const A={tod:[],cov:[],rain:[],dark:[],wind:[],drift:[]},bolts=[],c={cov:WX.clear.cov,rain:0,dark:0};
-    for(let i=0;i<N;i++){const t=i*STEP,f=t/DUR,nm=nameAt(f),tg=WX[nm],k=1-Math.exp(-STEP/7);
-      if(i>0)for(const key of['cov','rain','dark']){c[key]+=(tg[key]-c[key])*k;if(Math.abs(tg[key]-c[key])<1e-3)c[key]=tg[key];}
+    const A={tod:[],cov:[],rain:[],dark:[],wind:[],drift:[]},bolts=[],c={};
+    for(const key of WK)c[key]=WX[nameAt(0)][key]; // start settled in the plan's first state
+    for(let i=0;i<N;i++){const t=i*STEP,f=t/DUR,nm=nameAt(f);
+      if(i>0)easeTo(c,WX[nm],STEP);
       A.tod.push(.19+f);A.cov.push(c.cov);A.rain.push(c.rain);A.dark.push(c.dark);
-      A.wind.push(.55+.25*Math.sin(t*.05)+.2*Math.sin(t*.13+1)+c.dark*.6);
+      A.wind.push(windAt(t,c.dark));
       A.drift.push(i?A.drift[i-1]+A.wind[i-1]*STEP:0);
       if(!winter&&nm==='storm'&&c.rain>.8&&rnd()<STEP*.12)bolts.push(t);}
     const at=(a,t)=>{const x=t/STEP,i=Math.min(N-2,Math.floor(x)),u=x-i;return a[i]*(1-u)+a[i+1]*u;};
     const flashAt=t=>{let f=0;for(const b of bolts){if(t>=b)f=Math.max(f,Math.exp(-(t-b)*9));if(t>=b+.15)f=Math.max(f,.8*Math.exp(-(t-b-.15)*9));}return Math.min(1,f);};
     const b64=u8=>{let s='';for(let i=0;i<u8.length;i+=32768)s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));return btoa(s);};
-    let px=null,rgb=null;
+    let px=null;
     function render(t,w,h){
       if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
       gl.viewport(0,0,w,h);
       gl.uniform2f(U.uRes,w,h);gl.uniform1f(U.uTime,t%TP);gl.uniform1f(U.uTod,at(A.tod,t)%1);
-      gl.uniform1f(U.uSeed,(seed%997)*.731);gl.uniform1f(U.uWind,at(A.wind,t));gl.uniform1f(U.uMoon,.03);
+      gl.uniform1f(U.uSeed,seedU());gl.uniform1f(U.uWind,at(A.wind,t));gl.uniform1f(U.uMoon,.03);
       gl.uniform1f(U.uWinter,winter?1:0);gl.uniform1f(U.uDrift,at(A.drift,t)%DP);gl.uniform1fv(U.uCO,cloudOff(at(A.drift,t)));
       gl.uniform1f(U.uCov,at(A.cov,t));gl.uniform1f(U.uRain,at(A.rain,t));gl.uniform1f(U.uDark,at(A.dark,t));gl.uniform1f(U.uFlash,flashAt(t));
       gl.drawArrays(gl.TRIANGLES,0,3);

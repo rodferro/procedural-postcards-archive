@@ -4,7 +4,7 @@ Ambient pixel-art landscapes generated entirely by code: no image assets, no aud
 
 ## Layout
 
-- `index.html`: the whole app in one self-contained file. Keep it that way, with no build step and no external dependencies (it is also published as a single page).
+- `index.html`: the whole app in one self-contained file. Keep it that way, with no build step and no external dependencies, not even web fonts: the Silkscreen title font is inlined as base64 woff2 and the rest of the UI uses `system-ui` (it is also published as a single page, and works offline).
   - `<script id="fs">`: WebGL2 fragment shader that draws every pixel (sky, clouds, mountains, pines, lake, cabin, weather, quantization).
   - Main `<script>`: WebGL setup, UI panel, weather state machine, Web Audio engine, and the deterministic video-export hooks.
 - `tools/render_segment.py`: renders a frame range to an MP4 segment (Playwright drives headless Chromium, raw RGB frames are piped to ffmpeg).
@@ -15,7 +15,7 @@ Ambient pixel-art landscapes generated entirely by code: no image assets, no aud
 ## Running
 
 - Open `index.html` directly, or serve it with `python3 -m http.server` and open `http://localhost:8000`.
-- URL hash: `#seed1187` picks the world; `#seed1187-winter` starts in winter. Only plain `#name` hashes (letters, digits, hyphens) are used, because the page is also hosted where query strings aren't available.
+- URL hash: `#seed1187` picks the world; `#seed1187-winter` starts in winter, and editing the hash in the address bar switches world live. Only plain `#name` hashes (letters, digits, hyphens) are used, because the page is also hosted where query strings aren't available.
 - There are no automated tests. Verify visual changes by rendering screenshots with Playwright at several times of day and weather states (see "Debug hooks"), at 16:9 desktop **and** a portrait phone viewport (for example 360×780 at DPR 3).
 
 ## Python environment
@@ -23,7 +23,8 @@ Ambient pixel-art landscapes generated entirely by code: no image assets, no aud
 Use the project venv for anything in `tools/`:
 
 ```sh
-python3 -m venv .venv
+brew install python   # once
+"$(brew --prefix)/bin/python3" -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 playwright install chromium
@@ -34,13 +35,15 @@ playwright install chromium
 ## Architecture notes
 
 ### Rendering
-- The canvas renders at roughly 62k pixels whatever the screen size, then CSS scales it up with `image-rendering: pixelated`. Video exports render at exactly 320×180 and ffmpeg scales 8× with `flags=neighbor` to 2560×1440. YouTube gives 1440p uploads its better codec, which keeps the dithering crisp.
+- The canvas renders at roughly 62k pixels whatever the screen size, then CSS scales it up with `image-rendering: pixelated` by a whole number of device pixels (the canvas is anchored bottom-left and overhangs the window by under one canvas pixel, so the dither grid stays even). Video exports render at exactly 320×180 and ffmpeg scales 8× with `flags=neighbor` to 2560×1440. YouTube gives 1440p uploads its better codec, which keeps the dithering crisp.
 - The pixel-art look comes from per-channel quantization (13 levels) with 4×4 Bayer ordered dithering, applied at the end of `main()`.
 - Coordinates: `q = gl_FragCoord.xy / H`, so y runs 0..1 and x runs 0..aspect. Horizon `hy` is 0.36 (0.42 in portrait). Layout must work from portrait phones (aspect ≈ 0.46) to wide screens; foreground pine and cabin sizes scale with `fs = clamp(aspect/1.6, .5, 1.)`.
-- `world(q, refl)` draws everything above the waterline. The lake calls it again at mirrored coordinates for reflections, so anything that should not be reflected (birds) checks `!refl`. The foreground (shore, cabin, smoke, framing pines, rain, snow, fireflies) is drawn in `main()` after the water.
+- `world(q, refl)` draws everything above the waterline. Lake pixels call it at the mirrored position instead (once per pixel either way), so anything that should not be reflected (birds) checks `!refl`. The foreground (shore, cabin, smoke, framing pines, rain, snow, fireflies) is drawn in `main()` after the water.
+- Keep per-pixel work behind cheap tests: `world()` draws terrain first and only computes `sky()` where it shows, cloud layers skip pixels outside their band, the shoreline pines skip rows above the tallest tree, and the chimney smoke only runs inside the plume's bounding box. These early-outs are exact (output is pixel-identical).
+- The live loop draws at 30 fps (like the video export), and at 60 fps during summer rain and lightning, because rain streaks move about 9 canvas pixels per frame at 30 fps and strobe.
 
 ### Uniforms
-`uTime` (seconds), `uTod` (time of day 0..1, where 0.25 is sunrise and 0.75 sunset), `uSeed`, `uWind`, `uMoon` (phase), `uCov` / `uRain` / `uDark` (cloud cover, precipitation, darkness from weather), `uFlash` (lightning), `uWinter` (0/1), `uDrift` (integrated wind).
+`uTime` (seconds, wrapped at `TP`), `uTod` (time of day 0..1, where 0.25 is sunrise and 0.75 sunset), `uSeed`, `uWind`, `uMoon` (phase), `uCov` / `uRain` / `uDark` (cloud cover, precipitation, darkness from weather), `uFlash` (lightning), `uWinter` (0/1), `uDrift` (integrated wind, wrapped at `DP`), `uCO[10]` (cloud drift per layer and fbm octave, wrapped mod 289).
 
 ### Hard-won lessons (keep these)
 - **Keep noise inputs small.** The seed only shifts noise by a small offset (`SO`, under 40 units), and lattice hashes wrap with `mod(i, 289.)` / `mod(i, 512.)`. Large inputs lose float precision on some phone GPUs and break the noise into hard-edged rectangular blocks (seen on an Android phone).
@@ -51,7 +54,7 @@ playwright install chromium
 - **Cloud band edges are roughened with `fbm1`.** A fixed height cutoff (or smooth `n1`) made ruler-straight or sine-wave edges.
 
 ### Weather
-`WX` holds the targets for each state (`clear`, `cloudy`, `rain`, `storm`, plus `flurries` for scripted renders). `NEXT` holds the auto-mode transition odds. Current values ease toward the targets with a 7 s time constant. In winter, rain is drawn as snowfall (three drifting depth layers), storm becomes a blizzard, and lightning is disabled.
+`WX` holds the targets for each state (`clear`, `cloudy`, `rain`, `storm`, plus `flurries` for scripted renders). `NEXT` holds the auto-mode transition odds. Current values ease toward the targets with a 7 s time constant and snap once within 0.001, so `uRain` returns to exactly 0. `easeTo`, `windAt` and `seedU` are shared by the live loop and the video export; change them there, not in a copy. In winter, rain is drawn as snowfall (three drifting depth layers), storm becomes a blizzard, and lightning is disabled.
 
 ### Audio (Web Audio, all synthesized)
 - Every element has its own bus (`M.bus.wind`, `water`, `rain`, `thunder`, `birds`, `insects`, `fire`) feeding `M.master`, and then a compressor. Birds and insects additionally pass through `M.life` (7 kHz lowpass plus a short generated-reverb send). New sounds must go to a bus so the **Sound mixer** sliders (0–200%, saved in localStorage as `pp-mix`) control them.
@@ -60,7 +63,7 @@ playwright install chromium
 - Audio needs a user gesture (the Sound button). The context suspends when the tab is hidden, and about 2 s after Sound is turned off (after the fade); `audioTick` schedules nothing while Sound is off.
 
 ### Video export
-- `window.__video(seconds, {winter, plan})` switches the page into a deterministic mode. It stops the live loop, precomputes a scripted day at 10 Hz (time of day from 0.19 through one full cycle, weather eased per `plan`, seeded lightning), and returns `{ frames(a, b, fps, w, h), audio(sr), pcmChunk(i, size), still(t, w, h), bolts }`.
+- `window.__video(seconds, {winter, plan})` switches the page into a deterministic mode. It stops the live loop, precomputes a scripted day at 10 Hz (time of day from 0.19 through one full cycle, weather eased per `plan`, seeded lightning), and returns `{ frames(a, b, fps, w, h), audio(sr), pcmChunk(i, size), still(t, w, h), bolts, A }` (`A` holds the precomputed per-0.1 s arrays). The day starts settled in the plan's first state. It is one-way: once `audio()` runs, the live audio graph is replaced, so reload to get the normal page back.
 - `audio()` renders the soundtrack in an `OfflineAudioContext`, driving `audioTick` through `suspend()` and `resume()` every 0.1 s so it stays in sync with the frames. Thunder is scheduled relative to its bolt's exact time.
 - Everything random in an export is seeded from the world seed: the lightning schedule, and all audio randomness, which goes through `rand()` (`Math.random` live, a `prng` in `audio()`). Never call `Math.random()` in audio code. Two audio renders with the same options match to within 1 LSB on a few dozen samples (float rounding inside Chromium).
 - The scripts take `--seed`, `--duration`, `--winter` and `--plan` (see the README); the defaults reproduce the summer episode setup. Renders made before lightning was seeded per world (December 2026) used one lightning schedule for every seed, so Episode #1 cannot be reproduced exactly.
@@ -68,11 +71,11 @@ playwright install chromium
 - Episode #1 used seed 1187, 10 minutes, 30 fps, and this chapter timing: 0:00 pre-dawn, 0:36 sunrise, 1:48 clouds, 2:42 rain, 3:18 storm, 3:54 storm passes, 5:00 clearing, 5:36 sunset, 6:18 night.
 
 ### Debug hooks
-`window.__wx(state)` snaps the weather, `window.__setTod(x)` sets the time of day, `window.__rms()` reads the output level after Sound is on, `window.__audioState()` returns the AudioContext state, and `window.__bolt()` triggers thunder. Headless Chromium may not advance the audio clock (`__rms()` stays 0 and a suspended context never resumes), so check live audio in a real browser and use the offline export render for headless checks.
+`window.__wx(state)` snaps the weather (it also accepts `flurries` and `auto`), `window.__setTod(x)` sets the time of day, `window.__rms()` reads the output level after Sound is on, `window.__audioState()` returns the AudioContext state, and `window.__bolt()` triggers thunder. Headless Chromium advances the audio clock normally. If `__rms()` stays 0, the Playwright browser is probably stuck or blocked (e.g. a leftover instance or a pending macOS prompt): close stray browsers and retry.
 
 ## Conventions
 
 - Commit as Rodrigo Ferro with the GitHub noreply email `2635396+rodferro@users.noreply.github.com`.
 - Keep the README feature list in sync when adding features.
-- Respect `prefers-reduced-motion`: no lightning flashes, and time stays frozen unless the user scrubs it.
+- Respect `prefers-reduced-motion` (followed live if the setting changes): no lightning flashes, steady wind, and time stays frozen unless the user scrubs it or turns on Real clock.
 - The repo is private for now. GitHub Pages gets turned on when it goes public.

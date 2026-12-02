@@ -4,7 +4,7 @@ An ambient, endlessly changing pixel-art landscape — an animated postcard from
 
 ## Run
 
-Open `index.html` in a browser (or `python3 -m http.server` and visit localhost:8000). Add `#seed1234` to the URL to pick a scene.
+Open `index.html` in a browser (or `python3 -m http.server` and visit localhost:8000). Add `#seed1234` to the URL to pick a scene. The page is self-contained and works offline.
 
 ## What's in it
 
@@ -13,11 +13,12 @@ Open `index.html` in a browser (or `python3 -m http.server` and visit localhost:
 - Two drifting cloud layers
 - Lake with distorted reflections, ripple highlights and a sun/moon glitter path
 - Day/night cycle (adjustable day length, or synced to the real clock), stars, moon phases, birds, fireflies
-- Weather state machine (clear → cloudy → rain → storm) with overcast sky, mist, rain streaks, lake ripples and lightning
+- Weather state machine (clear → cloudy → rain → storm) with overcast sky, rain streaks, lake ripples and lightning
 - Winter season (`#seed1234-winter` or the Season menu): snow-laden pines, snowy hills and banks, a partly frozen lake, snowfall and blizzards instead of rain and storms, and a log cabin whose window glows at dusk with smoke drifting from the chimney
 - Pixel-art look: low-res render (~62k pixels), per-channel quantization with 4×4 Bayer dithering
+- Respects reduced motion: time stays still unless you scrub it, no lightning flashes
 
-- Procedural nature audio (Web Audio, no samples; press **Sound**): wind bands that follow the gusts, lake lapping, rain hiss plus drop ticks, thunder after lightning (near or far), a dawn bird chorus from four synthesized call types, night crickets, the odd fish plop; in winter, muffled wind and a crackling fire by the cabin (soft breathing hiss, crackles and pops). A **Sound mixer** sets each element's level (0–200%) and remembers it in your browser
+- Procedural nature audio (Web Audio, no samples; press **Sound**): wind bands that follow the gusts, lake lapping, rain hiss plus drop ticks, thunder after lightning (near or far), a dawn bird chorus from four synthesized call types, night crickets, the odd fish plop; in winter, a lighter, higher wind that rises in blizzards and a crackling fire by the cabin (soft breathing hiss, crackles and pops). A **Sound mixer** sets each element's level (0–200%) and remembers it in your browser
 
 ## Export a video
 
