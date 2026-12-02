@@ -139,6 +139,7 @@ vec3 sky(vec2 q){
     float fk=float(k);
     float base=hy+.38+fk*.2+(fbm1(q.x*3.1+fk*31.)-.5)*.2;
     float band=smoothstep(base-.12,base,q.y)*(1.-smoothstep(base+.08,base+.22,q.y));
+    if(band<=0.) continue; // most pixels: skips two fbm2 per layer
     vec2 cp=vec2(q.x*(2.2-fk*.8)+fk*9.,q.y*(9.-fk*3.)); // + drift*(.006+fk*.004)*2 via uCO
     float d=fbm2c(cp,k)*band;
     float th=.4-uCov*.24;float m=smoothstep(th,th+.05,d);
@@ -157,27 +158,24 @@ vec3 sky(vec2 q){
 }
 
 vec3 world(vec2 q,bool refl){
-  vec3 c=sky(q);
-  // far range
-  float fh=farH(q.x);
-  if(q.y<fh){
+  // terrain first; the sky is only computed where neither the hills nor the far range cover it
+  vec3 c;
+  float fh=farH(q.x),mh=midH(q.x);
+  if(q.y<mh){
+    float g=fbm2(q*vec2(40.,60.));
+    vec3 hill=mix(vec3(.14,.24,.22),vec3(.19,.30,.25),step(.5,g));
+    if(uWinter>.5&&g>.33) hill=mix(vec3(.74,.79,.88),vec3(.86,.9,.97),step(.5,g));
+    c=mix(hill*L,skyH,.22+uDark*.3);
+  }else if(q.y<fh){
     float lf=litF(farH(q.x+lightSide*.035)<q.y+.022);
     vec3 rock=mix(vec3(.30,.34,.46),vec3(.42,.46,.58),lf);
     float snowL=hy+mix(.26,.12,uWinter)+.03*n1(q.x*9.);
     if(q.y>snowL) rock=mix(vec3(.70,.76,.88),vec3(.95,.96,1.),lf);
     rock*=L;
     c=mix(rock,skyH,.3+uDark*.45);
-  }
-  // mid hills
-  float mh=midH(q.x);
-  if(q.y<mh){
-    float g=fbm2(q*vec2(40.,60.));
-    vec3 hill=mix(vec3(.14,.24,.22),vec3(.19,.30,.25),step(.5,g));
-    if(uWinter>.5&&g>.33) hill=mix(vec3(.74,.79,.88),vec3(.86,.9,.97),step(.5,g));
-    c=mix(hill*L,skyH,.22+uDark*.3);
-  }
-  // two rows of shoreline pines
-  for(int row=0;row<2;row++){
+  }else c=sky(q);
+  // two rows of shoreline pines (the tallest reaches hy+.103)
+  if(q.y<hy+.11) for(int row=0;row<2;row++){
     float fr=float(row);
     float w=fr<.5?.016:.022;
     float cell=floor(q.x/w);
@@ -356,11 +354,13 @@ void main(){
     vec2 ct=vec2(cabX+w*.245,baseY+wh+rh*1.2);
     vec3 smk=mix(vec3(.5,.52,.62),vec3(.8,.82,.87),dayAmt);
     smk=mix(smk,vec3(1.,.78,.62),twi*.4);
+    // plume extent: x from ct.x-.04cs to ct.x+(.3*wind+.04)cs, y up to .27cs above the chimney
+    if(q.x>ct.x-.04*cs&&q.x<ct.x+(.3*max(uWind,0.)+.04)*cs&&q.y>ct.y-.03*cs&&q.y<ct.y+.27*cs)
     for(int i=0;i<16;i++){
       float fi=float(i),age=fract(cyc(.06,1.)+fi/16.);
       vec2 sp=ct+vec2(age*age*.3*uWind*cs+sin(age*6.+fi*1.7)*.01*cs,age*.24*cs);
-      float r=(.004+age*.02)*cs*(.85+.3*n2(q*90.+fi));
-      if(length(q-sp)<r) col=mix(col,smk,(1.-age)*.8*smoothstep(0.,.04,age));
+      float r0=(.004+age*.02)*cs,dl=length(q-sp);
+      if(dl<r0*1.15&&dl<r0*(.85+.3*n2(q*90.+fi))) col=mix(col,smk,(1.-age)*.8*smoothstep(0.,.04,age));
     }
   }
   vec4 fp[3]=vec4[3](vec4(side*.10,.6*fs,.11*fs,1.),vec4(side*.26,.42*fs,.08*fs,2.),vec4(aspect-side*.12,.52*fs,.1*fs,3.));
@@ -430,7 +430,7 @@ void main(){
 <script>
 {
 const cv=document.getElementById('c');
-const gl=cv.getContext('webgl2',{antialias:false,preserveDrawingBuffer:true});
+const gl=cv.getContext('webgl2',{antialias:false,powerPreference:'low-power'});
 if(!gl){document.getElementById('err').style.display='grid';}
 else{
   const vs=`#version 300 es
@@ -489,7 +489,7 @@ else{
   function stepWeather(dt,dayLenSec){
     if(wMode==='auto'){wLeft-=dt;if(wLeft<=0){wState=pick(wState);wLeft=Math.max(40,(.06+Math.random()*.12)*dayLenSec);updLabel();}}
     const tg=WX[wMode==='auto'?wState:wMode],k=1-Math.exp(-dt/7);
-    for(const key in cur)cur[key]+=(tg[key]-cur[key])*k;
+    for(const key in cur){cur[key]+=(tg[key]-cur[key])*k;if(Math.abs(tg[key]-cur[key])<1e-3)cur[key]=tg[key];}
     flash*=Math.exp(-dt*9);
     if(!reduce&&!winter&&(wMode==='auto'?wState:wMode)==='storm'&&cur.rain>.8&&Math.random()<dt*.12){
       flash=1;onBolt();if(Math.random()<.6)setTimeout(()=>{flash=Math.max(flash,.8);},90+Math.random()*120);}
@@ -689,12 +689,18 @@ else{
   let VIDEO=false;
   function frame(now){
     if(VIDEO)return;
+    requestAnimationFrame(frame);
+    // 30 fps is plenty for this slow scene (and matches the video export). Falling rain moves about 9 canvas
+    // pixels per frame at 30 fps, which strobes, so rain and lightning get 60 fps. The -4 ms absorbs rAF jitter.
+    const fast=(cur.rain>.05&&!winter)||flash>.02;
+    if(now-last<(fast?1000/60:1000/30)-4)return;
     const dt=Math.min(.1,(now-last)/1000);last=now;
     const t=(now-t0)/1000;
     if(live){const d=new Date();tod=(d.getHours()*3600+d.getMinutes()*60+d.getSeconds())/86400;dayCount=Math.floor(Date.now()/864e5);}
     else if(!reduce){tod+=dt/(lenIn.value*60);if(tod>=1){tod-=1;dayCount++;}}
-    if(document.activeElement!==todIn) todIn.value=Math.round(tod*1440)%1440;
-    todOut.textContent=fmt(tod);
+    const tv=Math.round(tod*1440)%1440,ts=fmt(tod);
+    if(document.activeElement!==todIn&&+todIn.value!==tv) todIn.value=tv;
+    if(todOut.textContent!==ts) todOut.textContent=ts;
     stepWeather(dt,live?86400:lenIn.value*60);
     const wind=.55+.25*Math.sin(t*.05)+.2*Math.sin(t*.13+1.)+cur.dark*.6;
     audioTick(dt,wind);
@@ -710,7 +716,6 @@ else{
     gl.uniform1f(U.uCov,cur.cov);gl.uniform1f(U.uRain,cur.rain);gl.uniform1f(U.uDark,cur.dark);gl.uniform1f(U.uFlash,Math.min(1,flash));
     gl.drawArrays(gl.TRIANGLES,0,3);
     }
-    requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
   window.__setTod=v=>{tod=v;};
@@ -725,7 +730,7 @@ else{
     const nameAt=f=>{let s='clear';for(const[a,n]of plan)if(f>=a)s=n;return s;};
     const A={tod:[],cov:[],rain:[],dark:[],wind:[],drift:[]},bolts=[],c={cov:WX.clear.cov,rain:0,dark:0};
     for(let i=0;i<N;i++){const t=i*STEP,f=t/DUR,nm=nameAt(f),tg=WX[nm],k=1-Math.exp(-STEP/7);
-      if(i>0)for(const key of['cov','rain','dark'])c[key]+=(tg[key]-c[key])*k;
+      if(i>0)for(const key of['cov','rain','dark']){c[key]+=(tg[key]-c[key])*k;if(Math.abs(tg[key]-c[key])<1e-3)c[key]=tg[key];}
       A.tod.push(.19+f);A.cov.push(c.cov);A.rain.push(c.rain);A.dark.push(c.dark);
       A.wind.push(.55+.25*Math.sin(t*.05)+.2*Math.sin(t*.13+1)+c.dark*.6);
       A.drift.push(i?A.drift[i-1]+A.wind[i-1]*STEP:0);
