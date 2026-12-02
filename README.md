@@ -4,7 +4,7 @@ An ambient, endlessly changing pixel-art landscape — an animated postcard from
 
 ## Run
 
-Open `index.html` in a browser (or `python3 -m http.server` and visit localhost:8000). Add `#seed1234` to the URL to pick a scene. The page is self-contained and works offline.
+Open `index.html` in a browser (or `python3 -m http.server` and visit localhost:8000). Add `#seed1234` to the URL to pick a scene. Seeds repeat every 997: `#seed190`, `#seed1187` and `#seed2184` show the same world (New postcard picks from 1000–9999, so each world has about nine seeds), though a video export's lightning schedule and sound details still follow the full seed. The page is self-contained and works offline.
 
 ## What's in it
 
