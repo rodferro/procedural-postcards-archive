@@ -28,6 +28,9 @@ def add_scene_args(ap):
     g.add_argument("--duration", type=float, default=600, help="length of the scripted day in seconds (default: 600)")
     g.add_argument("--winter", action="store_true", help="render the winter cabin")
     g.add_argument("--plan", type=plan_arg, help="weather steps as JSON (default: the page's summer storm day)")
+    g.add_argument("--tod-start", type=float, default=0.19, help="time of day at the first frame, 0..1 of a day "
+                   "(0.25 sunrise, 0.75 sunset; default: 0.19, about 04:34)")
+    g.add_argument("--tod-span", type=float, default=1, help="fraction of a day the whole video covers (default: 1)")
     g.add_argument("--pan", type=float, default=0, help="shift the distant scenery, sun and moon left by this many "
                    "screen heights, to frame a different part of the world (default: 0)")
     g.add_argument("--world-aspect", type=float, default=0, help="width/height of the world the sun and moon cross "
@@ -38,6 +41,10 @@ def video_call(args):
     opts = {"winter": args.winter}
     if args.plan:
         opts["plan"] = args.plan
+    if args.tod_start != 0.19:
+        opts["todStart"] = args.tod_start
+    if args.tod_span != 1:
+        opts["todSpan"] = args.tod_span
     if getattr(args, "pan", 0):
         opts["pan"] = args.pan
     if getattr(args, "world_aspect", 0):

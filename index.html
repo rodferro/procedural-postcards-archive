@@ -746,6 +746,8 @@ else{
     setSeason(!!opts.winter);
     VIDEO=true;
     const STEP=.1,N=Math.round(DUR/STEP)+2;
+    // time of day: starts at todStart and covers todSpan of a day over the whole video (default: one day from .19)
+    const T0=opts.todStart??.19,TS=opts.todSpan??1;
     const rnd=prng(0x2545F491^Math.imul(seed,0x9E3779B1)); // lightning schedule, different for every seed
     const plan=opts.plan||[[0,'clear'],[.18,'cloudy'],[.27,'rain'],[.33,'storm'],[.39,'rain'],[.45,'cloudy'],[.5,'clear']];
     const nameAt=f=>{let s='clear';for(const[a,n]of plan)if(f>=a)s=n;return s;};
@@ -753,7 +755,7 @@ else{
     for(const key of WK)c[key]=WX[nameAt(0)][key]; // start settled in the plan's first state
     for(let i=0;i<N;i++){const t=i*STEP,f=t/DUR,nm=nameAt(f);
       if(i>0)easeTo(c,WX[nm],STEP);
-      A.tod.push(.19+f);A.cov.push(c.cov);A.rain.push(c.rain);A.dark.push(c.dark);
+      A.tod.push(T0+f*TS);A.cov.push(c.cov);A.rain.push(c.rain);A.dark.push(c.dark);
       A.wind.push(windAt(t,c.dark));
       A.drift.push(i?A.drift[i-1]+A.wind[i-1]*STEP:0);
       if(!winter&&nm==='storm'&&c.rain>.8&&rnd()<STEP*.12)bolts.push(t);}

@@ -49,7 +49,7 @@ ffmpeg -f concat -safe 0 -i list.txt -i audio.wav -map 0:v -map 1:a -c:v copy -c
   -af "loudnorm=I=-22:LRA=8:TP=-2,afade=t=in:d=3,afade=t=out:st=596:d=4" -ar 48000 -movflags +faststart -shortest out.mp4
 ```
 
-Both scripts take the same scene options, which must match across every segment and the audio: `--seed` (default 1187), `--duration` in seconds (default 600; frames run up to duration × 30), `--winter` for the winter cabin, and `--plan` with the weather as JSON `[fraction, state]` steps (`clear`, `cloudy`, `rain`, `storm`, `flurries`). For example:
+Both scripts take the same scene options, which must match across every segment and the audio: `--seed` (default 1187), `--duration` in seconds (default 600; frames run up to duration × 30), `--winter` for the winter cabin, `--plan` with the weather as JSON `[fraction, state]` steps (`clear`, `cloudy`, `rain`, `storm`, `flurries`), and `--tod-start` / `--tod-span` for the time of day at the first frame (0..1 of a day; 0.25 is sunrise, 0.75 sunset; default 0.19) and the fraction of a day the whole video covers (default 1). For example:
 
 ```sh
 SCENE=(--seed 1187 --winter --plan '[[0,"clear"],[0.2,"flurries"],[0.35,"storm"],[0.5,"cloudy"],[0.6,"clear"]]')
@@ -72,6 +72,21 @@ python3 render_audio.py "${SCENE[@]}"   # the full day's audio, the same as the 
 ffmpeg -i short.mp4 -ss 330 -t 40 -i audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k \
   -af "loudnorm=I=-22:LRA=8:TP=-2,afade=t=in:d=1,afade=t=out:st=38.5:d=1.5" -ar 48000 -movflags +faststart -shortest procedural-postcards-02-short.mp4
 ```
+
+### Extended edition: Winter Cabin Night (1 hour)
+
+Procedural Postcards #2, extended: seed 1187, winter, 3600 s, 30 fps, 2560×1440, from 16:48 to 06:43 scene time. Rendered from `tools/` in 9 parallel segments (12–18 min each on a 10-core Mac); the audio renders in a single pass (about 2 min, 1.1 GB peak):
+
+```sh
+SCENE=(--seed 1187 --duration 3600 --winter --tod-start 0.70 --tod-span 0.58 --plan '[[0,"clear"],[0.10,"cloudy"],[0.14,"rain"],[0.20,"storm"],[0.26,"rain"],[0.40,"flurries"],[0.60,"clear"],[0.75,"flurries"],[0.90,"clear"]]')
+for i in 0 1 2 3 4 5 6 7 8; do python3 render_segment.py $((i*12000)) $((i*12000+12000)) seg$i.mp4 "${SCENE[@]}" & done; wait
+python3 render_audio.py "${SCENE[@]}"
+for i in 0 1 2 3 4 5 6 7 8; do echo "file 'seg$i.mp4'"; done > list.txt
+ffmpeg -f concat -safe 0 -i list.txt -i audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k \
+  -af "loudnorm=I=-22:LRA=8:TP=-2,afade=t=in:d=3,afade=t=out:st=3594:d=6" -ar 48000 -movflags +faststart -shortest procedural-postcards-02-long-winter-night.mp4
+```
+
+Measured chapters: 0:00 clear afternoon, 5:10 sunset, 8:24 snow begins, 12:08 blizzard, 15:38 blizzard eases, 24:08 flurries, 36:12 clear night and moon, 45:01 flurries return, 53:15 first light, 54:12 skies clear, 56:54 sunrise. Checks: 3600.000 s and 108,000 frames, no black frames, largest frame-to-frame luma change 0.2/255, −22.5 LUFS integrated, 8.0 LU range, −3.3 dBTP.
 
 ## Ideas for later
 
