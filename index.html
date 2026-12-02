@@ -67,10 +67,14 @@ precision highp float;
 uniform vec2 uRes;
 uniform float uTime, uTod, uSeed, uWind, uMoon, uCov, uRain, uDark, uFlash, uWinter, uDrift;
 uniform float uCO[10]; // cloud drift offset per layer and fbm octave, already wrapped mod 289 in JS
+// Export-only framing (both 0 on the live page): uPan shifts the distant scenery left by that many screen heights,
+// uSpan is the width of the world the sun and moon cross (0 = this frame's width). A portrait Short uses the 16:9
+// episode's world (uSpan 16/9) and pans to the peak, so sky, sun and light match the episode.
+uniform float uPan, uSpan;
 out vec4 outColor;
 
-float H, hy, aspect, dayAmt, twi, night;
-vec2 sunP, moonP; float sunUp, moonUp;
+float H, hy, aspect, span, dayAmt, twi, night;
+vec2 sunP, moonP; float sunUp, moonUp; // sunP/moonP in world coordinates (screen x + uPan)
 float lightSide, lightK; // which side is lit (+1 right), and how strongly (0 = evenly lit)
 vec3 L, skyZ, skyH;
 
@@ -158,6 +162,7 @@ vec3 sky(vec2 q){
 }
 
 vec3 world(vec2 q,bool refl){
+  float sx=q.x; q.x+=uPan; // world coordinates from here on; birds stay in screen space (sx)
   // terrain first; the sky is only computed where neither the hills nor the far range cover it
   vec3 c;
   float fh=farH(q.x),mh=midH(q.x);
@@ -203,7 +208,7 @@ vec3 world(vec2 q,bool refl){
       float fi=float(i);
       float bx=fract(cyc(.006,1.)+fi*.27+uSeed*.1)*(aspect+.4)-.2;
       float by=hy+.42+.08*hash11(fi+uSeed)+.01*sin(cyc(.5,TAU)+fi);
-      float dx=q.x-bx;
+      float dx=sx-bx;
       if(abs(dx)<.011){
         float flap=sin(cyc(7.,TAU)+fi*2.);
         float yl=by+abs(dx)*(.25+.9*flap);
@@ -222,8 +227,9 @@ void main(){
 
   float a=(uTod-.25)*6.2831853;
   sunUp=sin(a); moonUp=-sunUp;
-  sunP=vec2(aspect*(.5-.42*cos(a)),hy+sunUp*.55*(1.-hy)*1.25);
-  moonP=vec2(aspect*(.5+.42*cos(a)),hy+moonUp*.5*(1.-hy)*1.2);
+  span=uSpan>0.?uSpan:aspect;
+  sunP=vec2(span*(.5-.42*cos(a)),hy+sunUp*.55*(1.-hy)*1.25);
+  moonP=vec2(span*(.5+.42*cos(a)),hy+moonUp*.5*(1.-hy)*1.2);
   dayAmt=smoothstep(-.12,.28,sunUp);
   twi=exp(-pow((sunUp-.02)/.16,2.));
   night=1.-smoothstep(-.22,.02,sunUp);
@@ -231,7 +237,7 @@ void main(){
   // Light comes from the sun by day and the moon (always opposite it) by night. Strength fades to 0 at that
   // handoff and as the light passes overhead, so shading crossfades instead of flipping sides in one frame.
   // The shadow test itself stays a diagonal cast toward the light.
-  float lx=clamp((sunP.x-aspect*.5)/(aspect*.1),-1.,1.)*(2.*smoothstep(.03,.3,dayAmt)-1.);
+  float lx=clamp((sunP.x-span*.5)/(span*.1),-1.,1.)*(2.*smoothstep(.03,.3,dayAmt)-1.);
   lightSide=lx<0.?-1.:1.; lightK=abs(lx);
 
   skyZ=mix(vec3(.02,.03,.09),vec3(.22,.46,.84),dayAmt);
@@ -271,9 +277,9 @@ void main(){
     // glitter path under sun / moon
     float g=n2(vec2(q.x*70.,zf*14.-cyc(1.5,289.)));
     float sw=.02+depth*.35;
-    float sg=exp(-pow((q.x-sunP.x)/sw,2.))*step(.8,g)*smoothstep(-.05,.15,sunUp)*(1.-.75*dayAmt)*(1.-uCov);
+    float sg=exp(-pow((q.x+uPan-sunP.x)/sw,2.))*step(.8,g)*smoothstep(-.05,.15,sunUp)*(1.-.75*dayAmt)*(1.-uCov);
     col+=sg*mix(vec3(1.,.6,.3),vec3(1.,.95,.8),dayAmt)*.8;
-    float mg=exp(-pow((q.x-moonP.x)/(sw*.7),2.))*step(.84,g)*smoothstep(0.,.15,moonUp)*night*(1.-uCov)*step(.04,abs(uMoon-.5));
+    float mg=exp(-pow((q.x+uPan-moonP.x)/(sw*.7),2.))*step(.84,g)*smoothstep(0.,.15,moonUp)*night*(1.-uCov)*step(.04,abs(uMoon-.5));
     col+=mg*vec3(.6,.65,.75);
     // winter: ice sheet from the near shore outwards
     if(uWinter>.5){
@@ -450,7 +456,7 @@ else{
       fail("This postcard's shader didn't compile on this device. The browser console has the details.");return false;}
     gl.useProgram(pr);
     gl.bindVertexArray(gl.createVertexArray());
-    for(const n of['uRes','uTime','uTod','uSeed','uWind','uMoon','uCov','uRain','uDark','uFlash','uWinter','uDrift','uCO'])U[n]=gl.getUniformLocation(pr,n);
+    for(const n of['uRes','uTime','uTod','uSeed','uWind','uMoon','uCov','uRain','uDark','uFlash','uWinter','uDrift','uCO','uPan','uSpan'])U[n]=gl.getUniformLocation(pr,n);
     return true;
   }
   let glOK=setupGL();
@@ -760,6 +766,7 @@ else{
       gl.viewport(0,0,w,h);
       gl.uniform2f(U.uRes,w,h);gl.uniform1f(U.uTime,t%TP);gl.uniform1f(U.uTod,at(A.tod,t)%1);
       gl.uniform1f(U.uSeed,seedU());gl.uniform1f(U.uWind,at(A.wind,t));gl.uniform1f(U.uMoon,.03);
+      gl.uniform1f(U.uPan,opts.pan||0);gl.uniform1f(U.uSpan,opts.worldAspect||0);
       gl.uniform1f(U.uWinter,winter?1:0);gl.uniform1f(U.uDrift,at(A.drift,t)%DP);gl.uniform1fv(U.uCO,cloudOff(at(A.drift,t)));
       gl.uniform1f(U.uCov,at(A.cov,t));gl.uniform1f(U.uRain,at(A.rain,t));gl.uniform1f(U.uDark,at(A.dark,t));gl.uniform1f(U.uFlash,flashAt(t));
       gl.drawArrays(gl.TRIANGLES,0,3);

@@ -28,19 +28,28 @@ def add_scene_args(ap):
     g.add_argument("--duration", type=float, default=600, help="length of the scripted day in seconds (default: 600)")
     g.add_argument("--winter", action="store_true", help="render the winter cabin")
     g.add_argument("--plan", type=plan_arg, help="weather steps as JSON (default: the page's summer storm day)")
+    g.add_argument("--pan", type=float, default=0, help="shift the distant scenery, sun and moon left by this many "
+                   "screen heights, to frame a different part of the world (default: 0)")
+    g.add_argument("--world-aspect", type=float, default=0, help="width/height of the world the sun and moon cross "
+                   "(default: the frame's own); use 1.7778 with --pan so a portrait frame shows the 16:9 episode's sky")
 
 
 def video_call(args):
     opts = {"winter": args.winter}
     if args.plan:
         opts["plan"] = args.plan
+    if getattr(args, "pan", 0):
+        opts["pan"] = args.pan
+    if getattr(args, "world_aspect", 0):
+        opts["worldAspect"] = args.world_aspect
     return f"window.__video({args.duration},{json.dumps(opts)})"
 
 
-async def open_scene(p, args):
-    """Launch Chromium, load the page in video mode as window.V. Returns (browser, page, errors)."""
+async def open_scene(p, args, size=(320, 180)):
+    """Launch Chromium, load the page in video mode as window.V. Returns (browser, page, errors).
+    The frames' size is passed to V.frames(); the viewport only matches it for tidiness."""
     br = await p.chromium.launch(args=LAUNCH_ARGS)
-    pg = await br.new_page(viewport={"width": 320, "height": 180})
+    pg = await br.new_page(viewport={"width": size[0], "height": size[1]})
     errors = []
     pg.on("pageerror", lambda e: errors.append(str(e)))
     await pg.goto(PAGE + f"#seed{args.seed}")

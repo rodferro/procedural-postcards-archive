@@ -59,6 +59,20 @@ python3 render_audio.py "${SCENE[@]}"
 
 The scripts stop with an error if the page throws or ffmpeg fails. `render_audio.py --out` picks the WAV name.
 
+### Portrait Shorts
+
+`render_segment.py --size WxH --scale N` sets the canvas and the nearest-neighbor upscale (default `320x180` × 8). A portrait canvas gets the page's portrait layout, which on its own shows only the left part of the world. `--pan X` slides the distant scenery (mountains, hills, shoreline pines, clouds, stars, sun, moon, glitter path, and their reflections) left by X screen heights, and `--world-aspect 1.7778` makes the sun and moon follow the 16:9 episode's path, so the window shows the same sky and lighting as the episode. The foreground (cabin, smoke, framing pines, snow) stays put. Both default to 0, which renders exactly as before.
+
+The Short for Procedural Postcards #2 (5:30–6:10 of the episode, 1080×1920, 30 fps; the peak sits at world x ≈ 0.739, centered by `--pan 0.46`) was made with, from `tools/`:
+
+```sh
+SCENE=(--seed 1187 --duration 600 --winter --plan '[[0,"clear"],[0.16,"cloudy"],[0.24,"rain"],[0.30,"storm"],[0.36,"rain"],[0.42,"cloudy"],[0.48,"clear"],[0.72,"flurries"]]')
+python3 render_segment.py 9900 11100 short.mp4 "${SCENE[@]}" --size 180x320 --scale 6 --pan 0.46 --world-aspect 1.7778
+python3 render_audio.py "${SCENE[@]}"   # the full day's audio, the same as the episode's
+ffmpeg -i short.mp4 -ss 330 -t 40 -i audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k \
+  -af "loudnorm=I=-22:LRA=8:TP=-2,afade=t=in:d=1,afade=t=out:st=38.5:d=1.5" -ar 48000 -movflags +faststart -shortest procedural-postcards-02-short.mp4
+```
+
 ## Ideas for later
 
 - Slow sustained chords whose key/mode follows time of day
