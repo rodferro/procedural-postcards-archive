@@ -43,11 +43,17 @@ python3 render_segment.py 0 9000 --name demo
 python3 render_segment.py 9000 18000 --name demo
 # audio (44.1 kHz stereo WAV)
 python3 render_audio.py --name demo
-# join and mux (the fade-out starts 4 s before the end: st = duration - 4)
+# join and mux with two-pass loudnorm: measure the soundtrack, then apply one constant gain (linear mode)
 cd ../renders/demo
+LN=$(ffmpeg -hide_banner -nostats -i audio.wav -af loudnorm=I=-22:LRA=11:TP=-2:print_format=json -f null - 2>&1 |
+  python3 -c 'import json,sys; s=sys.stdin.read(); m=json.loads(s[s.rindex("{"):s.rindex("}")+1]); print("measured_I={input_i}:measured_LRA={input_lra}:measured_TP={input_tp}:measured_thresh={input_thresh}:offset={target_offset}".format(**m))')
+# the fade-out starts 4 s before the end: st = duration - 4. Check that the summary says "Normalization Type: Linear".
 ffmpeg -f concat -safe 0 -i list.txt -i audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k \
-  -af "loudnorm=I=-22:LRA=8:TP=-2,afade=t=in:d=3,afade=t=out:st=596:d=4" -ar 48000 -movflags +faststart -shortest ../demo.mp4
+  -af "loudnorm=I=-22:LRA=11:TP=-2:linear=true:$LN:print_format=summary,afade=t=in:d=3,afade=t=out:st=596:d=4" \
+  -ar 48000 -movflags +faststart -shortest ../demo.mp4
 ```
+
+Episodes use linear mode because it keeps the soundtrack's own dynamics: a winter blizzard stays ~4.5 LU above steady snow, and calm sections keep their balance. If the summary says `Dynamic` instead, the soundtrack's loudness range is above 11 LU or its peaks don't leave room for the gain under −2 dBTP, and ffmpeg has fallen back to dynamic mode. Single-pass `loudnorm` (`-af "loudnorm=I=-22:LRA=8:TP=-2,..."`, as in the Extended edition below) is always dynamic: it rides the gain over a few seconds to keep the level within 8 LU, which flattens a blizzard to ~1 LU above snow. That's what Extended (sleep) editions want, an even level with no storm swelling up to wake anyone, so they keep the single-pass mux.
 
 Everything a render produces goes into `renders/<name>/` (gitignored): segments named by frame range (`seg000000-009000.mp4`), `audio.wav`, a `.log` for each run, and `list.txt`, which every finished segment rewrites to list all finished segments in order for ffmpeg's concat demuxer (it warns about gaps or overlaps). `scene.txt` records the scene options, and a run whose options differ from it stops instead of mixing in. Without `--name`, the folder is named from the seed, season, duration and a hash of the scene options. Segments are written as `.part` and renamed when complete. An explicit output path (`render_segment.py 0 9000 out.mp4`, `render_audio.py --out x.wav`) skips the folder.
 
@@ -78,7 +84,7 @@ ffmpeg -i seg009900-011100-180x320x6.mp4 -ss 330 -t 40 -i audio.wav -map 0:v -ma
 
 ### Extended edition: Winter Cabin Night (1 hour)
 
-Procedural Postcards #2, extended: seed 1187, winter, 3600 s, 30 fps, 2560×1440, from 16:48 to 06:43 scene time. Rendered from `tools/` in 9 parallel segments (12–18 min each on a 10-core Mac); the audio renders in a single pass (about 2 min, 1.1 GB peak):
+Procedural Postcards #2, extended: seed 1187, winter, 3600 s, 30 fps, 2560×1440, from 16:48 to 06:43 scene time. Like every Extended (sleep) edition, it uses the single-pass dynamic `loudnorm` for an even level (see above). Rendered from `tools/` in 9 parallel segments (12–18 min each on a 10-core Mac); the audio renders in a single pass (about 2 min, 1.1 GB peak):
 
 ```sh
 SCENE=(--name ep02-long --seed 1187 --duration 3600 --winter --tod-start 0.70 --tod-span 0.58 --plan '[[0,"clear"],[0.10,"cloudy"],[0.14,"rain"],[0.20,"storm"],[0.26,"rain"],[0.40,"flurries"],[0.60,"clear"],[0.75,"flurries"],[0.90,"clear"]]')
