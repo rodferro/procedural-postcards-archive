@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "index.html").as_uri()
 RENDERS = ROOT / "renders"  # gitignored
 STATES = ("clear", "cloudy", "rain", "storm", "flurries")
+SEASONS = ("summer", "autumn", "winter")
 # SwiftShader renders the same pixels on every machine, so segments rendered separately join cleanly.
 LAUNCH_ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
 
@@ -36,7 +37,8 @@ def add_scene_args(ap):
                    "(default: from the seed, season, duration and a hash of all scene options)")
     g.add_argument("--seed", type=int, default=1187, help="world seed (default: 1187)")
     g.add_argument("--duration", type=float, default=600, help="length of the scripted day in seconds (default: 600)")
-    g.add_argument("--winter", action="store_true", help="render the winter cabin")
+    g.add_argument("--season", choices=SEASONS, help="summer (default), autumn or winter")
+    g.add_argument("--winter", action="store_true", help="same as --season winter")
     g.add_argument("--plan", type=plan_arg, help="weather steps as JSON (default: the page's summer storm day)")
     g.add_argument("--tod-start", type=float, default=0.19, help="time of day at the first frame, 0..1 of a day "
                    "(0.25 sunrise, 0.75 sunset; default: 0.19, about 04:34)")
@@ -47,8 +49,16 @@ def add_scene_args(ap):
                    "(default: the frame's own); use 1.7778 with --pan so a portrait frame shows the 16:9 episode's sky")
 
 
+def season(args):
+    if args.winter and args.season not in (None, "winter"):
+        sys.exit(f"--winter conflicts with --season {args.season}")
+    return args.season or ("winter" if args.winter else "summer")
+
+
 def video_call(args):
-    opts = {"winter": args.winter}
+    # summer and winter keep the call string they always had (it names default render folders)
+    s = season(args)
+    opts = {"season": s} if s == "autumn" else {"winter": s == "winter"}
     if args.plan:
         opts["plan"] = args.plan
     if args.tod_start != 0.19:
@@ -88,7 +98,7 @@ def render_dir(args):
     """renders/<name>/, created on first use. scene.txt records the scene options, so a later run with
     different options can't mix its segments or audio into the same folder."""
     scene = f"#seed{args.seed} {video_call(args)}"
-    name = args.name or "seed{}-{}-{:g}s-{}".format(args.seed, "winter" if args.winter else "summer", args.duration,
+    name = args.name or "seed{}-{}-{:g}s-{}".format(args.seed, season(args), args.duration,
                                                    hashlib.sha1(scene.encode()).hexdigest()[:6])
     d = RENDERS / name
     d.mkdir(parents=True, exist_ok=True)
