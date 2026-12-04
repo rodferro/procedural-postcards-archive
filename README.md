@@ -1,10 +1,10 @@
 # Procedural Postcards
 
-An ambient, endlessly changing pixel-art landscape — an animated postcard from a place that doesn't exist. No gameplay, no image assets: the whole scene is one WebGL2 fragment shader in `src/shader.glsl`, built with the rest into one self-contained page, `dist/index.html` (`python3 tools/build.py`).
+An ambient, endlessly changing pixel-art landscape — an animated postcard from a place that doesn't exist. No gameplay, no image assets: each scene is drawn by one WebGL2 fragment shader and scored by synthesized Web Audio. A small engine (`src/engine/`: sky, weather, light, audio, video export) runs biomes (`src/biomes/`), places with their own seasons; the first is a mountain lake. `python3 tools/build.py` inlines everything into one self-contained page, `dist/index.html`.
 
 ## Run
 
-Open `dist/index.html` in a browser (or `python3 -m http.server` and visit localhost:8000). Add `#seed1234` to the URL to pick a scene. Seeds repeat every 997: `#seed190`, `#seed1187` and `#seed2184` show the same world (New postcard picks from 1000–9999, so each world has about nine seeds), though a video export's lightning schedule and sound details still follow the full seed. The page is self-contained and works offline.
+Open `dist/index.html` in a browser (or `python3 -m http.server` and visit localhost:8000). Add `#seed1234` to the URL to pick a scene, and a season after it (`#seed1234-winter`). Other biomes, once there are more, add their name too (`#seed1234-<biome>-<season>`) and get a Biome menu. Seeds repeat every 997: `#seed190`, `#seed1187` and `#seed2184` show the same world (New postcard picks from 1000–9999, so each world has about nine seeds), though a video export's lightning schedule and sound details still follow the full seed. The page is self-contained and works offline.
 
 ## What's in it
 
@@ -56,9 +56,9 @@ ffmpeg -f concat -safe 0 -i list.txt -i audio.wav -map 0:v -map 1:a -c:v copy -c
 
 Episodes use linear mode because it keeps the soundtrack's own dynamics: a winter blizzard stays ~4.5 LU above steady snow, and calm sections keep their balance. If the summary says `Dynamic` instead, the soundtrack's loudness range is above 11 LU or its peaks don't leave room for the gain under −2 dBTP, and ffmpeg has fallen back to dynamic mode. Single-pass `loudnorm` (`-af "loudnorm=I=-22:LRA=8:TP=-2,..."`, as in the Extended edition below) is always dynamic: it rides the gain over a few seconds to keep the level within 8 LU, which flattens a blizzard to ~1 LU above snow. That's what Extended (sleep) editions want, an even level with no storm swelling up to wake anyone, so they keep the single-pass mux.
 
-Everything a render produces goes into `renders/<name>/` (gitignored): segments named by frame range (`seg000000-009000.mp4`), `audio.wav`, a `.log` for each run, and `list.txt`, which every finished segment rewrites to list all finished segments in order for ffmpeg's concat demuxer (it warns about gaps or overlaps). `scene.txt` records the scene options, and a run whose options differ from it stops instead of mixing in. Without `--name`, the folder is named from the seed, season, duration and a hash of the scene options. Segments are written as `.part` and renamed when complete. An explicit output path (`render_segment.py 0 9000 out.mp4`, `render_audio.py --out x.wav`) skips the folder.
+Everything a render produces goes into `renders/<name>/` (gitignored): segments named by frame range (`seg000000-009000.mp4`), `audio.wav`, a `.log` for each run, and `list.txt`, which every finished segment rewrites to list all finished segments in order for ffmpeg's concat demuxer (it warns about gaps or overlaps). `scene.txt` records the scene options, and a run whose options differ from it stops instead of mixing in. Without `--name`, the folder is named from the seed, biome (unless it's the lake), season, duration and a hash of the scene options. Segments are written as `.part` and renamed when complete. An explicit output path (`render_segment.py 0 9000 out.mp4`, `render_audio.py --out x.wav`) skips the folder.
 
-Both scripts take the same scene options, which must match across every segment and the audio: `--seed` (default 1187), `--duration` in seconds (default 600; frames run up to duration × 30), `--season summer|autumn|winter` (default summer; `--winter` is short for `--season winter`), `--geese` (autumn: comma-separated times in seconds when a V of geese starts its ~36 s crossing, so crossings can be planned as chapters; default none), `--plan` with the weather as JSON `[fraction, state]` steps (`clear`, `cloudy`, `rain`, `storm`, `flurries`), and `--tod-start` / `--tod-span` for the time of day at the first frame (0..1 of a day; 0.25 is sunrise, 0.75 sunset; default 0.19) and the fraction of a day the whole video covers (default 1). For example:
+Both scripts take the same scene options, which must match across every segment and the audio: `--seed` (default 1187), `--duration` in seconds (default 600; frames run up to duration × 30), `--biome` (default `lake`, the only one so far), `--season summer|autumn|winter` (default: the biome's first, summer for the lake; `--winter` is short for `--season winter`), `--geese` (autumn: comma-separated times in seconds when a V of geese starts its ~36 s crossing, so crossings can be planned as chapters; default none), `--plan` with the weather as JSON `[fraction, state]` steps (`clear`, `cloudy`, `rain`, `storm`, `flurries`), and `--tod-start` / `--tod-span` for the time of day at the first frame (0..1 of a day; 0.25 is sunrise, 0.75 sunset; default 0.19) and the fraction of a day the whole video covers (default 1). For example:
 
 ```sh
 SCENE=(--seed 1187 --winter --plan '[[0,"clear"],[0.2,"flurries"],[0.35,"storm"],[0.5,"cloudy"],[0.6,"clear"]]')
@@ -101,4 +101,4 @@ Measured chapters: 0:00 clear afternoon, 5:10 sunset, 8:24 snow begins, 12:08 bl
 ## Ideas for later
 
 - Slow sustained chords whose key/mode follows time of day
-- More seasons (autumn, spring) and other biomes
+- More biomes, and a spring for the lake
