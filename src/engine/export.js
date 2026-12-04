@@ -46,7 +46,7 @@ window.__video=(DUR=600,opts={})=>{
     },
     async audio(sr=44100){
       const oc=new OfflineAudioContext(2,Math.ceil(sr*DUR),sr);
-      OFF=true;rand=prng(0x6A09E667^Math.imul(seed,0x85EBCA6B));M={};initAudio(oc);soundOn=true;aAcc=0;
+      OFF=true;rand=prng(streamSeed(seed,'engine'));B.setRandom(prng(streamSeed(seed,B.id)));M={};initAudio(oc);soundOn=true;aAcc=0;
       let bi=0;
       const tick=t=>{
         tod=at(A.tod,t)%1;cur.cov=at(A.cov,t);cur.rain=at(A.rain,t);cur.dark=at(A.dark,t);sceneT=t;

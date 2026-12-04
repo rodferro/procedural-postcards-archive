@@ -23,7 +23,7 @@ Open `dist/index.html` in a browser (or `python3 -m http.server` and visit local
 
 ## Export a video
 
-The page exposes `window.__video(seconds)`, a deterministic version of the scene: one scripted day (night → dawn → clouds → rain → storm → sunset → night) with lightning and sound seeded from the world seed, rendered frame by frame plus offline audio.
+The page exposes `window.__video(seconds)`, a deterministic version of the scene: one scripted day (night → dawn → clouds → rain → storm → sunset → night) with lightning and sound seeded from the world seed, rendered frame by frame plus offline audio. To reproduce an episode's soundtrack exactly, check out its tag (`ep01`, `ep02`, ...): the random details of the lake's sounds changed in December 2026, when the engine and each biome got their own random streams.
 
 Requirements: `ffmpeg` (`brew install ffmpeg`) and a venv on Homebrew's Python with Playwright:
 

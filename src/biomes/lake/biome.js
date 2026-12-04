@@ -28,8 +28,9 @@ const crossing=t=>GF?GF.find(f=>t>=f.t0&&t<f.t0+GDUR):gLive; // the flock to dra
 const flockNear=t=>(GF||(gLive?[gLive]:[])).find(f=>t>=f.t0-6&&t<f.t0+GDUR+6)||null;
 window.__geese=()=>{gLive=flock(tNow,Math.random);}; // a crossing starts now
 
-// ---- audio: the lake's nodes live in N (also M.lake), rebuilt with the rest of the graph
-let N={};
+// ---- audio: the lake's nodes live in N (also M.lake), rebuilt with the rest of the graph. rand is the lake's own
+// random stream (it shadows the engine's): pass it to the engine's loop() and burst().
+let N={},rand=Math.random;
 const SPECIES=[
   {f:3200,n:[3,6],dur:.07,gap:.05,sw:[1,1.4,.9],step:.06,amp:.05},
   {f:2400,n:[2,3],dur:.24,gap:.12,sw:[1.2,1,.82],step:-.08,amp:.045},
@@ -93,7 +94,7 @@ function autumnTick({t,step,w,calm}){
   for(const g of N.leafBed)g.gain.setTargetAtTime((.003+.035*gst*gst)*wet*(.7+.6*rand()),t,.12);
   let k=(1+30*gst*gst)*wet*step;
   while(k>0){if(rand()<k){const tt=t+rand()*step,a=(.012+.03*rand())*wet,n=1+Math.floor(rand()*4);
-    for(let i=0;i<n;i++)burst(tt+i*(.012+rand()*.03),M.white,'bandpass',2800+rand()*4500,1.4,a*(1-i*.15),.008+rand()*.03,rand()*1.6-.8,M.bus.leaves);}
+    for(let i=0;i<n;i++)burst(tt+i*(.012+rand()*.03),M.white,'bandpass',2800+rand()*4500,1.4,a*(1-i*.15),.008+rand()*.03,rand()*1.6-.8,M.bus.leaves,rand);}
     k-=1;}
   const f=flockNear(sceneT);
   if(f){const p=(sceneT-f.t0)/GDUR,x=f.dir>0?p:1-p;
@@ -127,13 +128,14 @@ return {
     GF=(opts.geese||[]).map(t0=>flock(+t0,gr)).sort((a,b)=>a.t0-b.t0);
     return {geese:GF};
   },
+  setRandom(r){rand=r;}, // export: the lake's seeded stream
   buses:[['water','Water',10],['birds','Birds',40],['insects','Crickets',50],['fire','Fire',60],['leaves','Leaves',70]],
   lifeBuses:['birds','insects'], // through the engine's softened, reverberant life bus
   audioInit:[
     [20,()=>{N=M.lake={};
       // lake lapping: low brown noise + soft slosh band, swelled by slow LFOs
-      N.water=gain(0);chain(loop(M.brown,0),filt('lowpass',320),N.water,M.bus.water);
-      N.slosh=gain(0);chain(loop(M.white,.2),filt('bandpass',700,1.2),N.slosh,M.bus.water);
+      N.water=gain(0);chain(loop(M.brown,0,rand),filt('lowpass',320),N.water,M.bus.water);
+      N.slosh=gain(0);chain(loop(M.white,.2,rand),filt('bandpass',700,1.2),N.slosh,M.bus.water);
       for(const [f,d] of [[.13,.03],[.21,.018]]){const o=AC.createOscillator();o.frequency.value=f;const dg=gain(d);o.connect(dg);dg.connect(N.water.gain);
         const dg2=gain(d*.25);o.connect(dg2);dg2.connect(N.slosh.gain);o.start();}
     }],
@@ -153,8 +155,8 @@ return {
         next:0,rest:0,th:i/7,amp:.004+.032*dist*dist};});
     }],
     [50,()=>{
-      N.fire=gain(0);chain(loop(M.white,.3),filt('highpass',350),filt('bandpass',900,.6),N.fire,M.bus.fire);
-      N.fireHiss=gain(0);chain(loop(M.white,.3),filt('highpass',3200),N.fireHiss,M.bus.fire);
+      N.fire=gain(0);chain(loop(M.white,.3,rand),filt('highpass',350),filt('bandpass',900,.6),N.fire,M.bus.fire);
+      N.fireHiss=gain(0);chain(loop(M.white,.3,rand),filt('highpass',3200),N.fireHiss,M.bus.fire);
     }],
     [60,()=>{
       // autumn leaf rustle: a dry high noise bed that follows the gusts (fixed loop offsets, no rand(), like M.gust)
@@ -193,10 +195,10 @@ return {
       N.fireHiss.gain.setTargetAtTime(fireAmt*(.004+.006*rand()),t,.15);
       let fc=fireAmt*(6+6*rand())*step;
       while(fc>0){if(rand()<fc){const amp=(.02+rand()**3*.26)*fireAmt,tt=t+rand()*step;
-        burst(tt,M.white,'bandpass',1200+rand()*4200,1.3,amp,.003+rand()*.016,.3+rand()*.16-.08,M.bus.fire);
-        if(rand()<.4)burst(tt+.01+rand()*.03,M.white,'bandpass',2500+rand()*3000,2,amp*.45,.004,.32,M.bus.fire);}
+        burst(tt,M.white,'bandpass',1200+rand()*4200,1.3,amp,.003+rand()*.016,.3+rand()*.16-.08,M.bus.fire,rand);
+        if(rand()<.4)burst(tt+.01+rand()*.03,M.white,'bandpass',2500+rand()*3000,2,amp*.45,.004,.32,M.bus.fire,rand);}
         fc-=1;}
-      if(rand()<fireAmt*.22*step)burst(t+rand()*step,M.white,'bandpass',900,1.5,.2*fireAmt,.05,.3,M.bus.fire);
+      if(rand()<fireAmt*.22*step)burst(t+rand()*step,M.white,'bandpass',900,1.5,.2*fireAmt,.05,.3,M.bus.fire,rand);
     }],
     [80,x=>{if(S.autumnLife)autumnTick(x);}]]
 };

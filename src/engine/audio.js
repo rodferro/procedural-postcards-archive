@@ -1,6 +1,10 @@
 // ---------- engine: procedural nature audio (Web Audio, no samples) ----------
-// All audio randomness goes through rand(): Math.random live, a seeded PRNG for the offline export render.
+// All audio randomness goes through a rand(): Math.random live, a seeded PRNG for the offline export render. Streams
+// are independent: this one is the engine's (noise buffers, wind, rain, reverb, thunder), and each biome keeps its
+// own rand inside its closure (descriptor setRandom), so what one adds or changes never shifts the other's sounds.
 let rand=Math.random;
+// the seed of the named stream (engine or a biome id) for the world seed s
+const streamSeed=(s,name)=>{let h=0x6A09E667^Math.imul(s,0x85EBCA6B);for(const ch of name)h=Math.imul(h^ch.charCodeAt(0),0x01000193);return h;};
 let AC=null,soundOn=false,M={};
 // Mixer buses: the engine's weather buses and the current biome's, merged in mixer order by the third field.
 const ENGINE_BUSES=[['wind','Wind',0],['rain','Rain',20],['thunder','Thunder',30]];
@@ -21,14 +25,14 @@ const volIn=$('vol'),volOut=$('volOut'),sndBtn=$('sndBtn');
 let OFF=false; // true while rendering offline for the video export
 const filt=(type,f,Q)=>{const b=AC.createBiquadFilter();b.type=type;b.frequency.value=f;if(Q)b.Q.value=Q;return b;};
 const gain=v=>{const g=AC.createGain();g.gain.value=v;return g;};
-const loop=(buf,pan)=>{const s=AC.createBufferSource();s.buffer=buf;s.loop=true;s.start(0,rand()*3.5);
+// loop and burst draw from the engine's stream unless the caller passes its own (r)
+const loop=(buf,pan,r=rand)=>{const s=AC.createBufferSource();s.buffer=buf;s.loop=true;s.start(0,r()*3.5);
   const p=AC.createStereoPanner();p.pan.value=pan;s.connect(p);return p;};
 const chain=(...n)=>{for(let i=0;i<n.length-1;i++)n[i].connect(n[i+1]);return n[n.length-1];};
 let sceneT=0; // the scene time audio sees: live seconds since load, or the export's time
 
 // The audio graph is built, and each 0.1 s tick is run, as ordered steps: [order, fn] from the engine and from the
-// biome, merged by order. The order reproduces the old single-function sequence of rand() calls, so the seeded
-// export soundtrack is unchanged.
+// biome, merged by order (which decides what can use what an earlier step built or computed).
 const AUDIO_INIT=[
   [0,()=>{ // noise buffers, master, compressor, buses
     const sr=AC.sampleRate,len=sr*4;
@@ -71,10 +75,10 @@ function initAudio(ctx){
   AC=ctx||new (window.AudioContext||window.webkitAudioContext)();
   for(const[,f]of[...AUDIO_INIT,...B.audioInit].sort((a,b)=>a[0]-b[0]))f();
 }
-function burst(t0,buf,type,f,Q,amp,dur,pan,dest){const s=AC.createBufferSource();s.buffer=buf;const b=filt(type,f,Q);
+function burst(t0,buf,type,f,Q,amp,dur,pan,dest,r=rand){const s=AC.createBufferSource();s.buffer=buf;const b=filt(type,f,Q);
   const g=AC.createGain();g.gain.value=0;const p=AC.createStereoPanner();p.pan.value=pan;
   g.gain.setValueAtTime(amp,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
-  s.connect(b).connect(g).connect(p).connect(dest);s.start(t0,rand()*3);s.stop(t0+dur+.02);}
+  s.connect(b).connect(g).connect(p).connect(dest);s.start(t0,r()*3);s.stop(t0+dur+.02);}
 function onBolt(delay=0){ // delay: seconds from now until the flash
   if(!AC||!soundOn)return;
   const near=rand()<.35,t0=AC.currentTime+delay+(near?.25+rand()*.7:1.5+rand()*3),dur=near?5+rand()*2:4+rand()*3;
