@@ -560,36 +560,40 @@ float cone(float x){
 }
 float shoreJ(float x){return .105+.015*fbm1(x*6.+2.);} // top of the near bank
 
-// five-story pagoda, p relative to the center of its base. Returns 0 none, 1 roof, 2 wall, 3 trim under a roof,
-// 4 stone base, 5 spire, 6 window. Every story is a wall section under a roof with deep, upturned eaves, each
-// narrower and a little lower than the one below; a stone platform under it, a ringed spire (sorin) on top.
+// five-story pagoda, p relative to the center of its base. Returns 0 none, 1 roof, 2 wall, 3 trim along the eave,
+// 4 stone base, 5 spire, 6 window, 7 shadow under the eaves. Each story is a short wall band (about 65% of its eave
+// width) under a deep roof that reaches up to the next wall, so only small notches of sky show at the eave tips;
+// each story is narrower and a little lower than the one below. A stone platform under it, a bronze spire on top.
 const float PB=.008; // height of the stone platform
-float pagH(float i){return .031-.0018*i;}                  // story height
-float pagY(float i){return PB+.031*i-.0009*i*(i-1.);}       // story bottom (sum of the heights below)
+float pagH(float i){return .026-.0015*i;}                  // story height
+float pagY(float i){return PB+.026*i-.00075*i*(i-1.);}      // story bottom (sum of the heights below)
 float pagoda(vec2 p){
   float ax=abs(p.x);
-  if(p.y<0.||ax>.042||p.y>.24) return 0.;
-  if(p.y<PB) return ax<(p.y<PB*.5?.032:.027)?4.:0.;
+  if(p.y<0.||ax>.04||p.y>.18) return 0.;
+  if(p.y<PB) return ax<(p.y<PB*.5?.031:.027)?4.:0.;
   float top=pagY(5.);
   if(p.y<top){
-    float i=min(floor((p.y-PB)/.031),4.);
+    float i=min(floor((p.y-PB)/.026),4.);
     if(p.y<pagY(i)) i-=1.;                                 // stories shrink, so step back when below this one
     float h=pagH(i),ly=p.y-pagY(i);
-    float bw=.0155-.0019*i,rw=.036-.0036*i,u=ax/rw;          // wall and eave half widths
-    // roof: concave slope from the next wall out to the eave, whose underside curls up into a tip at the corners
-    float yb=h*(.52+.34*pow(max(u-.72,0.)/.3,2.)),yt=max(h*(.64+.36*pow(max(1.-u,0.),1.7)),h*(.6+.3*smoothstep(.8,1.,u)));
-    if(u<1.06&&ly>=yb&&ly<=yt) return 1.;
-    if(u<1.&&ly>=yb-1.1/H&&ly<yb) return 3.;              // light trim along the eave
+    float rw=.035-.0035*i,bw=rw*.65,u=ax/rw;                 // eave and wall half widths
+    // roof: flat out to the wall above, then sloping down to the eave, whose underside curls up into a tip
+    float yb=h*(.42+.3*pow(max(u-.75,0.)/.25,2.));
+    float yt=max(h*(1.-.42*smoothstep(.6,1.,u)),h*(.62+.28*smoothstep(.82,1.,u)));
+    if(u<1.06&&ly>=yb+1./H&&ly<=yt) return 1.;
+    if(u<1.03&&ly>=yb&&ly<yb+1./H) return 3.;             // light trim along the eave's edge
     if(ax<bw&&ly<yb){
-      if(i==1.&&ax<.0035&&ly>h*.12&&ly<h*.4) return 6.;    // one window
+      if(i==1.&&ax<.0035) return 6.;                       // one window
+      if(ly>=yb-1.3/H) return 7.;                          // shadow under the eaves
       return 2.;
     }
     return 0.;
   }
-  float ys=p.y-top; // spire: a mast with nine rings and a jewel
-  if(ys<.004) return ax<.006?1.:0.;
-  if(ys<.062) return ax<.0012+.4/H||(ys>.008&&ys<.05&&ax<.0034&&fract((ys-.008)/.0047)<.4)?5.:0.;
-  return length(vec2(ax,ys-.065))<.0032?5.:0.;
+  float ys=p.y-top; // spire: a short dark bronze mast with three ring nubs and a tiny finial
+  if(ys<.003) return ax<.005?5.:0.;
+  float rn=min(min(abs(ys-.011),abs(ys-.019)),abs(ys-.027)); // ring nubs, at least a pixel tall
+  if(ys<.038) return ax<.001+.4/H||(rn<max(.0011,.5/H)&&ax<max(.003,1.5/H))?5.:0.;
+  return length(vec2(ax,ys-.04))<max(.002,.9/H)?5.:0.;
 }
 // torii, p relative to the center of its base, s its height scale; returns 0 none, 1 vermilion, 2 black
 float torii(vec2 p,float s){
@@ -633,13 +637,13 @@ vec3 world(vec2 q,bool refl){
   // pagoda on the left hill
   float px=pagX();
   vec2 pp=q-vec2(px,hillJ(px)-.008);
-  if(pp.y>0.&&pp.y<.24){
+  if(pp.y>0.&&pp.y<.18){
     float pm=pagoda(pp);
     if(pm>0.){
       vec3 pc=pm<1.5?vec3(.13,.11,.14):pm<2.5?vec3(.50,.20,.16)*mix(.7,1.,litF(pp.x*lightSide>0.)):pm<3.5?vec3(.80,.74,.62):
-        pm<4.5?vec3(.42,.40,.38):pm<5.5?vec3(.40,.33,.20):vec3(.12,.08,.07);
+        pm<4.5?vec3(.42,.40,.38):pm<5.5?vec3(.27,.21,.13):pm<6.5?vec3(.12,.08,.07):vec3(.06,.05,.06);
       c=mix(pc*L,skyH,.26+uDark*.3);
-      if(pm>5.5) c+=LAMP*lampOn(4.5)*flick(4.5)*.9;             // the window lights with the torii lanterns
+      if(pm>5.5&&pm<6.5) c+=LAMP*lampOn(4.5)*flick(4.5)*.9;             // the window lights with the torii lanterns
     }
   }
   // trees along the far bank, green and pink
