@@ -1,7 +1,8 @@
 // ---------- deterministic video export: one scripted day ----------
 // One-way: stops the live loop and, once audio() runs, replaces the live audio graph. Reload to get the page back.
 window.__video=(DUR=600,opts={})=>{
-  setSeason(opts.season||(opts.winter?'winter':'summer'));
+  setBiome(opts.biome||DEFAULT_BIOME);
+  setSeason(opts.season||(opts.winter?'winter':B.defaultSeason)); // opts.winter: the old call string for the lake
   VIDEO=true;
   const STEP=.1,N=Math.round(DUR/STEP)+2;
   // time of day: starts at todStart and covers todSpan of a day over the whole video (default: one day from .19)

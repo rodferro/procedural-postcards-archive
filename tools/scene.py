@@ -7,7 +7,10 @@ ROOT = Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "index.html").as_uri()  # built from src/ by tools/build.py; open_scene rebuilds it first
 RENDERS = ROOT / "renders"  # gitignored
 STATES = ("clear", "cloudy", "rain", "storm", "flurries")
-SEASONS = ("summer", "autumn", "winter")
+# each biome's seasons, the first being its default; must match the descriptors in src/biomes/*/biome.js
+BIOMES = {"lake": ("summer", "autumn", "winter")}
+DEFAULT_BIOME = "lake"
+SEASONS = tuple(dict.fromkeys(s for ss in BIOMES.values() for s in ss))
 # SwiftShader renders the same pixels on every machine, so segments rendered separately join cleanly.
 LAUNCH_ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
 
@@ -48,7 +51,8 @@ def add_scene_args(ap):
                    "(default: from the seed, season, duration and a hash of all scene options)")
     g.add_argument("--seed", type=int, default=1187, help="world seed (default: 1187)")
     g.add_argument("--duration", type=float, default=600, help="length of the scripted day in seconds (default: 600)")
-    g.add_argument("--season", choices=SEASONS, help="summer (default), autumn or winter")
+    g.add_argument("--biome", choices=BIOMES, default=DEFAULT_BIOME, help=f"the place (default: {DEFAULT_BIOME})")
+    g.add_argument("--season", choices=SEASONS, help="the biome's season (default: its first); lake: summer, autumn or winter")
     g.add_argument("--winter", action="store_true", help="same as --season winter")
     g.add_argument("--plan", type=plan_arg, help="weather steps as JSON (default: the page's summer storm day)")
     g.add_argument("--tod-start", type=float, default=0.19, help="time of day at the first frame, 0..1 of a day "
@@ -65,13 +69,20 @@ def add_scene_args(ap):
 def season(args):
     if args.winter and args.season not in (None, "winter"):
         sys.exit(f"--winter conflicts with --season {args.season}")
-    return args.season or ("winter" if args.winter else "summer")
+    seasons = BIOMES[args.biome]
+    s = args.season or ("winter" if args.winter else seasons[0])
+    if s not in seasons:
+        sys.exit(f"the {args.biome} biome has no {s} season (it has {', '.join(seasons)})")
+    return s
 
 
 def video_call(args):
-    # summer and winter keep the call string they always had (it names default render folders)
+    # lake summer and winter keep the call string they always had (it names default render folders)
     s = season(args)
-    opts = {"season": s} if s == "autumn" else {"winter": s == "winter"}
+    if args.biome != DEFAULT_BIOME:
+        opts = {"biome": args.biome, "season": s}
+    else:
+        opts = {"season": s} if s == "autumn" else {"winter": s == "winter"}
     if args.plan:
         opts["plan"] = args.plan
     if args.tod_start != 0.19:
@@ -114,7 +125,8 @@ def render_dir(args):
     """renders/<name>/, created on first use. scene.txt records the scene options, so a later run with
     different options can't mix its segments or audio into the same folder."""
     scene = f"#seed{args.seed} {video_call(args)}"
-    name = args.name or "seed{}-{}-{:g}s-{}".format(args.seed, season(args), args.duration,
+    place = season(args) if args.biome == DEFAULT_BIOME else f"{args.biome}-{season(args)}"
+    name = args.name or "seed{}-{}-{:g}s-{}".format(args.seed, place, args.duration,
                                                    hashlib.sha1(scene.encode()).hexdigest()[:6])
     d = RENDERS / name
     d.mkdir(parents=True, exist_ok=True)

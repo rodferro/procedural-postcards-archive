@@ -17,6 +17,7 @@ canvas{position:fixed;left:0;bottom:0;image-rendering:pixelated;image-rendering:
 h1{font:400 17px/1.1 Silkscreen,monospace;margin:0 0 2px;letter-spacing:.02em}
 .sub{margin:0 0 10px;color:#9aa3bd;font-size:13px}
 .row{display:flex;align-items:center;gap:10px;margin:8px 0}
+.row[hidden]{display:none}
 .row label{flex:0 0 74px;color:#b8c0d8;font-size:13px}
 .row output{flex:0 0 52px;text-align:right;font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}
 input[type=range]{flex:1;accent-color:#ffb36b;height:28px}

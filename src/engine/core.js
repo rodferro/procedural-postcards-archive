@@ -8,6 +8,7 @@ if(!gl){fail("This postcard needs WebGL2, which this browser doesn't seem to off
 const vs=`#version 300 es
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
 const U={}; // uniform locations: the engine's and the current biome's
+let prog=null;
 const ENGINE_UNIFORMS=['uRes','uTime','uTod','uSeed','uWind','uMoon','uCov','uRain','uDark','uFlash','uSeason','uDrift','uCO','uPan','uSpan'];
 // Builds the program for the current biome B. Runs again when the biome changes and after a lost context is
 // restored (mobile browsers drop it under memory pressure). The fragment shader is the engine prelude (noise, sky,
@@ -21,7 +22,8 @@ function setupGL(){
     if(gl.isContextLost())return false; // a restore event will follow
     if(v&&f)console.error(gl.getProgramInfoLog(pr));
     fail("This postcard's shader didn't compile on this device. The browser console has the details.");return false;}
-  gl.useProgram(pr);
+  if(prog)gl.deleteProgram(prog);
+  prog=pr;gl.useProgram(pr);
   gl.bindVertexArray(gl.createVertexArray());
   for(const k in U)delete U[k];
   for(const n of[...ENGINE_UNIFORMS,...B.uniformNames])U[n]=gl.getUniformLocation(pr,n);
@@ -44,4 +46,5 @@ const fmt=t=>{const m=Math.floor(t*1440)%1440;return pad(Math.floor(m/60))+':'+p
 const sstep=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};
 
 // Biomes register themselves here (BIOMES.lake = descriptor); see src/biomes/lake/biome.js for the fields.
-const BIOMES={};
+// The default biome gets no token in the URL hash and is what exports use without opts.biome.
+const BIOMES={},DEFAULT_BIOME='lake';

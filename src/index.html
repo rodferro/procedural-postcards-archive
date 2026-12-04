@@ -16,7 +16,8 @@
   <p class="sub" id="seedLabel">Mountain lake · seed —</p>
   <div class="row"><label for="tod">Time</label><input id="tod" type="range" min="0" max="1440" step="1"><output id="todOut">--:--</output></div>
   <div class="row"><label for="len">Day length</label><input id="len" type="range" min="1" max="30" step="1" value="4"><output id="lenOut">4 min</output></div>
-  <div class="row"><label for="season">Season</label><select id="season"><option value="summer">Summer</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select></div>
+  <div class="row" id="biomeRow" hidden><label for="biome">Biome</label><select id="biome"></select></div>
+  <div class="row"><label for="season">Season</label><select id="season"></select></div>
   <div class="row"><label for="wx">Weather</label><select id="wx"><option value="auto">Auto</option><option value="clear">Clear</option><option value="cloudy">Cloudy</option><option value="rain">Rain</option><option value="storm">Storm</option></select></div>
   <div class="row"><label for="vol">Volume</label><input id="vol" type="range" min="0" max="100" value="70"><output id="volOut">70%</output></div>
   <details class="mix"><summary>Sound mixer</summary><div id="mixer"></div></details>

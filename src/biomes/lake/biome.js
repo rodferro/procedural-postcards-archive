@@ -2,7 +2,7 @@
 // Everything lake-specific lives inside this function; the engine only sees the descriptor it returns.
 BIOMES.lake=(()=>{
 // Everything that differs by season lives here instead of in scattered booleans. id is the shader's uSeason.
-// Engine traits: id, label, names (weather names that differ), snow, lightning, windPitch, windBoost. The rest are
+// Engine traits: id, menu (Season menu), label (title line), names (weather names that differ), snow, lightning, windPitch, windBoost. The rest are
 // the lake's own.
 // snow: precipitation falls as snow (no rain sound, no ripples, 30 fps); ice: frozen lake (no fish plops);
 // windBoost: extra wind level per unit of precipitation; water: lapping level; birds: songbird rate;
@@ -10,11 +10,11 @@ BIOMES.lake=(()=>{
 // down with the evening temperature (Dolbear's law); fire: [base, extra after dark] for the cabin fire, or 0.
 // autumnLife: leaf rustle, geese honks and the owl.
 const seasons={
-  summer:{id:0,label:'Mountain lake',names:{},snow:false,ice:false,lightning:true,windPitch:1,windBoost:0,water:1,birds:1,
+  summer:{id:0,menu:'Summer',label:'Mountain lake',names:{},snow:false,ice:false,lightning:true,windPitch:1,windBoost:0,water:1,birds:1,
     crickets:1,cricketN:7,trills:1,cold:false,fire:0,autumnLife:false},
-  autumn:{id:1,label:'Autumn cabin',names:{},snow:false,ice:false,lightning:true,windPitch:1,windBoost:0,water:1,birds:.5,
+  autumn:{id:1,menu:'Autumn',label:'Autumn cabin',names:{},snow:false,ice:false,lightning:true,windPitch:1,windBoost:0,water:1,birds:.5,
     crickets:1,cricketN:3,trills:.5,cold:true,fire:[.25,.45],autumnLife:true},
-  winter:{id:2,label:'Winter cabin',names:{rain:'Snow',storm:'Blizzard',flurries:'Flurries'},snow:true,ice:true,lightning:false,
+  winter:{id:2,menu:'Winter',label:'Winter cabin',names:{rain:'Snow',storm:'Blizzard',flurries:'Flurries'},snow:true,ice:true,lightning:false,
     windPitch:1.15,windBoost:.5,water:.35,birds:.2,crickets:0,cricketN:7,trills:1,cold:false,fire:[.6,.4],autumnLife:false}};
 
 // autumn geese: a V of 7-11 crossing in GDUR seconds. The live page schedules its own crossings (daylight, no
@@ -109,7 +109,7 @@ function autumnTick({t,step,w,calm}){
 }
 
 return {
-  id:'lake',
+  id:'lake',name:'Mountain lake', // id: hash token, --biome and opts.biome; name: Biome menu
   seasons,defaultSeason:'summer',
   uniformNames:['uGeese'],
   setUniforms(t){gl.uniform4fv(U.uGeese,season==='autumn'&&(VIDEO||!reduce)?geeseAt(crossing(t),t):[0,0,0,0]);},

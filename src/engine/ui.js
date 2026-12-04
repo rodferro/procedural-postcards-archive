@@ -1,12 +1,28 @@
 // ---------- engine: biome and season, seed, controls ----------
-let B=BIOMES.lake; // the current biome
-let glOK=setupGL();
+let B=null,glOK=false; // the current biome (set by fromHash below) and whether its shader is ready
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();glOK=false;});
 cv.addEventListener('webglcontextrestored',()=>{glOK=setupGL();resize();});
-let season=B.defaultSeason,S=B.seasons[season],drift=0;
-const writeHash=()=>{try{history.replaceState(null,'','#seed'+seed+(season===B.defaultSeason?'':'-'+season));}catch(e){}};
+let season,S,drift=0;
+// #seed1187 is the default biome's default season; other biomes and seasons add tokens: #seed1187-winter,
+// #seed1187-<biome>-<season>
+const writeHash=()=>{try{history.replaceState(null,'','#seed'+seed+(B.id===DEFAULT_BIOME?'':'-'+B.id)+
+  (season===B.defaultSeason?'':'-'+season));}catch(e){}};
 const wxName=k=>S.names[k]||WX[k].label;
 const updLabel=()=>{$('seedLabel').textContent=S.label+' · seed '+seed+' · '+wxName(wMode==='auto'?wState:wMode);};
+const opts=o=>Object.entries(o).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+// the Biome menu only shows once there is more than one biome
+$('biome').innerHTML=opts(Object.fromEntries(Object.values(BIOMES).map(b=>[b.id,b.name])));
+$('biomeRow').hidden=Object.keys(BIOMES).length<2;
+// switches biome: recompiles the shader, rebuilds the Season menu, the mixer and (if it exists) the audio graph.
+// The caller sets the season next.
+function setBiome(id){
+  const nb=BIOMES[id]||BIOMES[DEFAULT_BIOME];
+  if(nb===B)return;
+  B=nb;$('biome').value=B.id;
+  $('season').innerHTML=opts(Object.fromEntries(Object.entries(B.seasons).map(([k,v])=>[k,v.menu])));
+  glOK=setupGL();
+  buildMixer();restartAudio();
+}
 function setSeason(name){
   season=B.seasons[name]?name:B.defaultSeason;S=B.seasons[season];$('season').value=season;
   wxSel.querySelector('[value=rain]').textContent=wxName('rain');
@@ -16,9 +32,12 @@ function setSeason(name){
 wxSel.addEventListener('change',()=>{wMode=wxSel.value;updLabel();});
 function setSeed(s){seed=s;updLabel();writeHash();}
 const randomSeed=()=>Math.floor(Math.random()*9000)+1000;
-// #seed1187, #seed1187-autumn or #seed1187-winter; also follows hash edits in the address bar
-const fromHash=()=>{const m=/seed(\d+)/.exec(location.hash),sm=/(autumn|winter)/.exec(location.hash);
-  seed=m?+m[1]:randomSeed();setSeason(sm?sm[1]:B.defaultSeason);};
+// reads the hash (see writeHash); also follows hash edits in the address bar
+const fromHash=()=>{const tok=location.hash.slice(1).toLowerCase().split('-'),m=/^seed(\d+)$/.exec(tok[0]);
+  seed=m?+m[1]:randomSeed();
+  setBiome(tok.find(t=>BIOMES[t])||DEFAULT_BIOME);
+  setSeason(tok.find(t=>B.seasons[t])||B.defaultSeason);};
+$('biome').addEventListener('change',e=>{setBiome(e.target.value);setSeason(season);}); // keeps the season if the biome has it
 $('season').addEventListener('change',e=>setSeason(e.target.value));
 addEventListener('hashchange',fromHash);
 fromHash();
@@ -55,5 +74,3 @@ ui.addEventListener('pointerdown',wake);
 ui.addEventListener('focusout',arm);mixD.addEventListener('toggle',arm);
 cv.addEventListener('click',()=>{if(ui.classList.contains('idle'))wake();else{clearTimeout(idleT);held=true;ui.classList.add('idle');}});
 wake();
-
-buildMixer();

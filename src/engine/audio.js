@@ -110,6 +110,12 @@ function audioTick(dt,wind){
   const x={t,step,wind};
   for(const[,f]of[...AUDIO_TICK,...B.audioTick].sort((a,b)=>a[0]-b[0]))f(x);
 }
+// a new biome needs its own graph: close the old context and, if Sound is on, start a new one
+function restartAudio(){
+  if(!AC||OFF)return;
+  const old=AC;AC=null;M={};aAcc=0;old.close();
+  if(soundOn){initAudio();AC.resume();}
+}
 let offT;
 function setSound(v){
   soundOn=v;sndBtn.setAttribute('aria-pressed',v);sndBtn.textContent=v?'Sound on':'Sound';
