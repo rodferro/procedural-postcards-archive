@@ -59,7 +59,7 @@ Episodes use linear mode because it keeps the soundtrack's own dynamics: a winte
 
 Everything a render produces goes into `renders/<name>/` (gitignored): segments named by frame range (`seg000000-009000.mp4`), `audio.wav`, a `.log` for each run, and `list.txt`, which every finished segment rewrites to list all finished segments in order for ffmpeg's concat demuxer (it warns about gaps or overlaps). `scene.txt` records the scene options, and a run whose options differ from it stops instead of mixing in. Without `--name`, the folder is named from the seed, biome (unless it's the lake), season, duration and a hash of the scene options. Segments are written as `.part` and renamed when complete. An explicit output path (`render_segment.py 0 9000 out.mp4`, `render_audio.py --out x.wav`) skips the folder.
 
-Both scripts take the same scene options, which must match across every segment and the audio: `--seed` (default 1187), `--duration` in seconds (default 600; frames run up to duration × 30), `--biome lake|japan` (default `lake`), `--season summer|autumn|winter` (default: the biome's first, summer for the lake; `--winter` is short for `--season winter`), `--geese` (autumn: comma-separated times in seconds when a V of geese starts its ~36 s crossing, so crossings can be planned as chapters; default none), `--gusts` (comma-separated times in seconds when a strong ~18 s gust starts, a hanafubuki in the garden; default none), `--plan` with the weather as JSON `[fraction, state]` steps (`clear`, `cloudy`, `rain`, `storm`, `flurries`), and `--tod-start` / `--tod-span` for the time of day at the first frame (0..1 of a day; 0.25 is sunrise, 0.75 sunset; default 0.19) and the fraction of a day the whole video covers (default 1). For example:
+Both scripts take the same scene options, which must match across every segment and the audio: `--seed` (default 1187), `--duration` in seconds (default 600; frames run up to duration × 30), `--biome lake|japan` (default `lake`), `--season summer|autumn|winter|spring` (default: the biome's first: summer for the lake, spring for the garden; `--winter` is short for `--season winter`), `--geese` (autumn: comma-separated times in seconds when a V of geese starts its ~36 s crossing, so crossings can be planned as chapters; default none), `--gusts` (comma-separated times in seconds when a strong ~18 s gust starts, a hanafubuki in the garden; default none), `--plan` with the weather as JSON `[fraction, state]` steps (`clear`, `cloudy`, `rain`, `storm`, `flurries`), and `--tod-start` / `--tod-span` for the time of day at the first frame (0..1 of a day; 0.25 is sunrise, 0.75 sunset; default 0.19) and the fraction of a day the whole video covers (default 1). For example:
 
 ```sh
 SCENE=(--seed 1187 --winter --plan '[[0,"clear"],[0.2,"flurries"],[0.35,"storm"],[0.5,"cloudy"],[0.6,"clear"]]')
@@ -98,6 +98,19 @@ ffmpeg -f concat -safe 0 -i list.txt -i audio.wav -map 0:v -map 1:a -c:v copy -c
 ```
 
 Measured chapters: 0:00 clear afternoon, 5:10 sunset, 8:24 snow begins, 12:08 blizzard, 15:38 blizzard eases, 24:08 flurries, 36:12 clear night and moon, 45:01 flurries return, 53:15 first light, 54:12 skies clear, 56:54 sunrise. Checks: 3600.000 s and 108,000 frames, no black frames, largest frame-to-frame luma change 0.2/255, −22.5 LUFS integrated, 8.0 LU range, −3.3 dBTP.
+
+### Episode #3: Yozakura
+
+Procedural Postcards #3: seed 1187, Japanese garden in spring, 600 s, 30 fps, 2560×1440, default time of day (04:34 through a full day), spring showers in the morning and two planned hanafubuki gusts. Two-pass linear `loudnorm`, like every episode. Rendered from `tools/` in 4 parallel segments (about 5 min on a 10-core Mac) plus the audio (about 3 min):
+
+```sh
+SCENE=(--name ep03-yozakura --seed 1187 --biome japan --season spring --duration 600 --plan '[[0,"clear"],[0.17,"cloudy"],[0.26,"rain"],[0.40,"cloudy"],[0.46,"clear"]]' --gusts 105,450)
+for i in 0 1 2 3; do python3 render_segment.py $((i*4500)) $((i*4500+4500)) "${SCENE[@]}" & done; wait
+python3 render_audio.py "${SCENE[@]}"
+cd ../renders/ep03-yozakura   # then the two-pass linear mux above, with ../procedural-postcards-03-yozakura.mp4 as the output
+```
+
+Measured chapters: 0:00 before dawn, lanterns lit, 0:36 sunrise and dawn haze, 1:46 hanafubuki, 2:37 spring showers, 4:21 showers pass, 5:31 sunset, the lanterns light, 5:43 temple bell, 5:57 yozakura, 7:31 night hanafubuki. Checks: 600.000 s and 18,000 frames, clean decode, segment seams no different from neighboring frames, −22.0 LUFS integrated (linear), 6.1 LU range, −7.6 dBTP; the showers sit ~3 LU above the calm morning.
 
 ## Ideas for later
 
