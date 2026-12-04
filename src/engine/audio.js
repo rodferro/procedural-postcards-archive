@@ -107,9 +107,9 @@ const AUDIO_TICK=[
     for(const v of M.wind){v.g.gain.setTargetAtTime((.04+.14*w*w)*wf*sw,t,.7);
       v.bp.frequency.setTargetAtTime((200+380*w+rand()*40)*S.windPitch*(1+storm*.25*gs),t,.9);}}],
   [12,({t,storm,gs})=>{for(const v of M.gust){v.g.gain.setTargetAtTime(storm*(.008+.024*gs),t,.3);v.bp.frequency.setTargetAtTime(1300+1200*gs,t,.5);}}],
-  [15,({t})=>{for(const g of M.rain)g.gain.setTargetAtTime(S.snow?0:.3*Math.pow(cur.rain,1.3),t,.8);}],
-  [50,({t,step})=>{
-    let k=(S.snow?0:cur.rain)*14*step;while(k>0){if(rand()<k)burst(t+rand()*step,M.white,'bandpass',2500+rand()*2500,2,.04+rand()*.05,.03,rand()*1.8-.9,M.bus.rain);k-=1;}}]];
+  [15,({t})=>{for(const g of M.rain)g.gain.setTargetAtTime(S.snow?0:.3*Math.pow(cur.rain,1.3)*(S.rainLevel??1),t,.8);}],
+  [50,({t,step})=>{ // rainLevel: a season's softer (or louder) rain
+    let k=(S.snow?0:cur.rain)*14*step*(S.rainLevel??1);while(k>0){if(rand()<k)burst(t+rand()*step,M.white,'bandpass',2500+rand()*2500,2,.04+rand()*.05,.03,rand()*1.8-.9,M.bus.rain);k-=1;}}]];
 function audioTick(dt,wind){
   if(!AC||!soundOn||(AC.state!=='running'&&!OFF))return;aAcc+=dt;if(aAcc<.1)return;const step=aAcc;aAcc=0;const t=AC.currentTime;
   const x={t,step,wind};
