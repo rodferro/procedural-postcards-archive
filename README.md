@@ -1,10 +1,10 @@
 # Procedural Postcards
 
-An ambient, endlessly changing pixel-art landscape — an animated postcard from a place that doesn't exist. No gameplay, no image assets: the whole scene is one WebGL2 fragment shader in `index.html`.
+An ambient, endlessly changing pixel-art landscape — an animated postcard from a place that doesn't exist. No gameplay, no image assets: the whole scene is one WebGL2 fragment shader in `src/shader.glsl`, built with the rest into one self-contained page, `dist/index.html` (`python3 tools/build.py`).
 
 ## Run
 
-Open `index.html` in a browser (or `python3 -m http.server` and visit localhost:8000). Add `#seed1234` to the URL to pick a scene. Seeds repeat every 997: `#seed190`, `#seed1187` and `#seed2184` show the same world (New postcard picks from 1000–9999, so each world has about nine seeds), though a video export's lightning schedule and sound details still follow the full seed. The page is self-contained and works offline.
+Open `dist/index.html` in a browser (or `python3 -m http.server` and visit localhost:8000). Add `#seed1234` to the URL to pick a scene. Seeds repeat every 997: `#seed190`, `#seed1187` and `#seed2184` show the same world (New postcard picks from 1000–9999, so each world has about nine seeds), though a video export's lightning schedule and sound details still follow the full seed. The page is self-contained and works offline.
 
 ## What's in it
 
@@ -23,7 +23,7 @@ Open `index.html` in a browser (or `python3 -m http.server` and visit localhost:
 
 ## Export a video
 
-`index.html` exposes `window.__video(seconds)`, a deterministic version of the scene: one scripted day (night → dawn → clouds → rain → storm → sunset → night) with lightning and sound seeded from the world seed, rendered frame by frame plus offline audio.
+The page exposes `window.__video(seconds)`, a deterministic version of the scene: one scripted day (night → dawn → clouds → rain → storm → sunset → night) with lightning and sound seeded from the world seed, rendered frame by frame plus offline audio.
 
 Requirements: `ffmpeg` (`brew install ffmpeg`) and a venv on Homebrew's Python with Playwright:
 

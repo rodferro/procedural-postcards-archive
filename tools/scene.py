@@ -1,9 +1,10 @@
 """Shared scene options, page setup and render folder for render_segment.py and render_audio.py."""
 import argparse, hashlib, json, re, sys
 from pathlib import Path
+import build
 
 ROOT = Path(__file__).resolve().parent.parent
-PAGE = (ROOT / "index.html").as_uri()
+PAGE = (ROOT / "dist" / "index.html").as_uri()  # built from src/ by tools/build.py; open_scene rebuilds it first
 RENDERS = ROOT / "renders"  # gitignored
 STATES = ("clear", "cloudy", "rain", "storm", "flurries")
 SEASONS = ("summer", "autumn", "winter")
@@ -89,6 +90,7 @@ def video_call(args):
 async def open_scene(p, args, size=(320, 180)):
     """Launch Chromium, load the page in video mode as window.V. Returns (browser, page, errors).
     The frames' size is passed to V.frames(); the viewport only matches it for tidiness."""
+    build.write(build.build())  # renders always use the current src/ (atomic and only on change, so parallel runs are safe)
     br = await p.chromium.launch(args=LAUNCH_ARGS)
     pg = await br.new_page(viewport={"width": size[0], "height": size[1]})
     errors = []

@@ -4,9 +4,8 @@ Ambient pixel-art landscapes generated entirely by code: no image assets, no aud
 
 ## Layout
 
-- `index.html`: the whole app in one self-contained file. Keep it that way, with no build step and no external dependencies, not even web fonts: the Silkscreen title font is inlined as base64 woff2 and the rest of the UI uses `system-ui` (it is also published as a single page, and works offline).
-  - `<script id="fs">`: WebGL2 fragment shader that draws every pixel (sky, clouds, mountains, pines, lake, cabin, weather, quantization).
-  - Main `<script>`: WebGL setup, UI panel, weather state machine, Web Audio engine, and the deterministic video-export hooks.
+- `dist/index.html`: the whole app in one self-contained file, built from `src/` by `tools/build.py` (commit it; the pre-commit hook in `tools/hooks/` runs `build.py --check`, enable it with `git config core.hooksPath tools/hooks`). No runtime dependencies; one self-contained built file: no network requests, not even web fonts (the Silkscreen title font in `src/assets/` is inlined as base64 woff2, the rest of the UI uses `system-ui`), and it works offline.
+  - `src/index.html` is the template (`{{src/...}}` includes a file, `{{b64:src/...}}` inlines one as base64); `src/style.css`, `src/shader.glsl` (the fragment shader) and `src/main.js` (everything else) are the sources. Edit those and run `python3 tools/build.py` (or `--watch`).
 - `tools/render_segment.py`: renders a frame range to an MP4 segment (Playwright drives headless Chromium, raw RGB frames are piped to ffmpeg).
 - `tools/render_audio.py`: renders the soundtrack offline to `audio.wav`.
 - `tools/scene.py`: the options both scripts share (`--name`, `--seed`, `--duration`, `--season`, `--plan`, ...), the page setup, which aborts on page errors, and the render folder.
@@ -15,7 +14,7 @@ Ambient pixel-art landscapes generated entirely by code: no image assets, no aud
 
 ## Running
 
-- Open `index.html` directly, or serve it with `python3 -m http.server` and open `http://localhost:8000`.
+- Build (`python3 tools/build.py`), then open `dist/index.html` directly, or serve it with `python3 -m http.server` and open `http://localhost:8000`.
 - URL hash: `#seed1187` picks the world; `#seed1187-autumn` / `#seed1187-winter` start in that season, and editing the hash in the address bar switches world live. Only plain `#name` hashes (letters, digits, hyphens) are used, because the page is also hosted where query strings aren't available.
 - There are no automated tests. Verify visual changes by rendering screenshots with Playwright at several times of day and weather states (see "Debug hooks"), at 16:9 desktop **and** a portrait phone viewport (for example 360×780 at DPR 3).
 

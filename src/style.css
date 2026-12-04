@@ -1,0 +1,35 @@
+/* VOICE: quiet, ambient; the scene is everything, UI whispers
+   IDEA: an animated postcard from a place that doesn't exist
+   PICTURE: full-bleed pixel-art mountain lake, rendered by one fragment shader
+   COLOUR and TYPE: the sky owns colour; UI is translucent ink glass, Silkscreen for the title
+   LAYOUT: canvas fills the screen, small control card bottom-left, fades when idle */
+/* Silkscreen by Jason Kottke, SIL Open Font License 1.1 (latin subset, inlined so the page needs no network) */
+@font-face{font-family:Silkscreen;font-display:swap;src:url(data:font/woff2;base64,{{b64:src/assets/silkscreen.woff2}}) format('woff2')}
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#05070d;overflow:hidden}
+canvas{position:fixed;left:0;bottom:0;image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+.ui{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));width:min(300px,calc(100vw - 28px));
+  padding:14px 16px 12px;border-radius:12px;background:rgba(8,10,20,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  color:#e9ecf5;font:14px/1.4 system-ui,sans-serif;transition:opacity .8s;border:1px solid rgba(255,255,255,.08);
+  max-height:calc(100vh - 28px);overflow-y:auto}
+.ui.idle{opacity:0;pointer-events:none}
+h1{font:400 17px/1.1 Silkscreen,monospace;margin:0 0 2px;letter-spacing:.02em}
+.sub{margin:0 0 10px;color:#9aa3bd;font-size:13px}
+.row{display:flex;align-items:center;gap:10px;margin:8px 0}
+.row label{flex:0 0 74px;color:#b8c0d8;font-size:13px}
+.row output{flex:0 0 52px;text-align:right;font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}
+input[type=range]{flex:1;accent-color:#ffb36b;height:28px}
+.btns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+select{flex:1;min-height:36px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:#fff;font:14px system-ui,sans-serif;padding:0 8px}
+option{color:#000}
+button{flex:1;min-height:40px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer}
+button:hover{background:rgba(255,255,255,.16)}
+button[aria-pressed=true]{background:#ffb36b;color:#1a0f05;border-color:#ffb36b}
+button:focus-visible,input:focus-visible{outline:2px solid #ffd7a8;outline-offset:2px}
+.mix{margin-top:8px;border-top:1px solid rgba(255,255,255,.1);padding-top:6px}
+.mix summary{cursor:pointer;color:#b8c0d8;font-size:13px;padding:6px 0;min-height:32px}
+.mix summary:focus-visible{outline:2px solid #ffd7a8;outline-offset:2px}
+#mixReset{width:100%;min-height:34px;margin-top:4px;font-weight:400;font-size:13px}
+.hint{margin:8px 0 0;color:#7c849c;font-size:12px}
+.err{position:fixed;inset:0;display:none;place-items:center;color:#ccd;font:15px system-ui,sans-serif;padding:24px;text-align:center}
