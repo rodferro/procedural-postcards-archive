@@ -1,0 +1,64 @@
+// Japanese garden biome. Seasons: uSeason 0 spring.
+// Layout: far, a snow-capped volcanic cone, hills with a pagoda (left) and a torii on the far bank (right), all in
+// world() and reflected; middle, the pond with the red arched bridge and a stone lantern on a rock, which reflect
+// about their own waterlines; near, the bank with a gravel path, a string of paper lanterns and two framing cherry
+// trees. The pond's far bank is the horizon hy.
+float fsJ;          // foreground scale, like the lake's fs
+float dawnH;        // dawn haze strength, 0..1
+vec3 hazeC;         // the pastel haze color
+float BX, BW, BA, BY; // bridge: center x, half span, arch height, waterline (screen space)
+float RX, RY;       // stone lantern: x and the waterline of its rock
+
+float pagX(){return span*(aspect<1.?.2:.31);} // the pagoda's hill, world x
+float hillJ(float x){return hy+.022+.045*fbm1(x*3.+11.)+.07*exp(-pow((x-pagX())/.09,2.));} // far hills, world x
+// a generic volcanic massif (not any real peak): a lopsided main cone with a notched crater rim, steep on the left
+// and long on the right, a lower older summit on its left shoulder and a bump on the right flank
+float cone(float x){
+  float vx=span*.62;
+  float s=(x-vx)/.5; s*=s<0.?1.25:.8;
+  float h=hy+.03+.26*pow(max(0.,1.-abs(s)),1.9);
+  float s2=(x-vx+.2)/.2;
+  h=max(h,hy+.03+.17*pow(max(0.,1.-abs(s2)),1.4)); // the older summit
+  h+=.02*exp(-pow((x-vx-.19)/.05,2.));
+  h=min(h,hy+.255-.012*exp(-pow((x-vx-.01)/.014,2.)));
+  return h+.008*(fbm1(x*18.)-.5);
+}
+float shoreJ(float x){return .105+.015*fbm1(x*6.+2.);} // top of the near bank
+
+// five-tiered pagoda silhouette, p relative to the center of its base
+bool pagoda(vec2 p){
+  float tier=.034;
+  if(p.y<0.||abs(p.x)>.045) return false;
+  for(int i=0;i<5;i++){
+    float fi=float(i),ly=p.y-fi*tier;
+    if(ly<0.||ly>=tier) continue;
+    float bw=.015-.0018*fi,rw=.037-.0037*fi; // body and roof half widths
+    if(ly<tier*.56&&abs(p.x)<bw) return true;
+    float u=abs(p.x)/rw;
+    if(u<1.){float yc=tier*(.62-.1*u+.2*pow(u,6.)),th=tier*(.36-.16*u);if(abs(ly-yc)<th*.5) return true;} // eaves curl up
+  }
+  float ys=p.y-5.*tier; // the spire, with its rings
+  return ys>=0.&&ys<.045&&(abs(p.x)<.0018||(ys>.006&&ys<.036&&abs(p.x)<.004&&fract(ys*H*.5)<.5));
+}
+// torii, p relative to the center of its base, s its height scale; returns 0 none, 1 vermilion, 2 black
+float torii(vec2 p,float s){
+  p/=s;
+  if(p.y<0.||p.y>.075||abs(p.x)>.036) return 0.;
+  float k=.058+.006*pow(p.x/.032,2.); // the top beam's ends lift
+  if(abs(p.x)<.033&&p.y>k&&p.y<k+.008) return p.y>k+.005?2.:1.;
+  if(abs(p.x)<.027&&p.y>.045&&p.y<.05) return 1.;
+  if(abs(p.x)<.0018&&p.y>.05&&p.y<k) return 1.;
+  if(abs(abs(p.x)-.018+p.y*.03)<.0022&&p.y<k) return 1.; // pillars, leaning in a little
+  return 0.;
+}
+
+void biomeSetup(){
+  hy=aspect<1.?.50:.44;
+  fsJ=clamp(aspect/1.6,.5,1.);
+}
+// spring: a pastel lavender-pink horizon and softer, slightly warm light
+void biomeLight(){
+  skyH=mix(skyH,vec3(.95,.82,.88)*(.25+.75*dayAmt),.28*dayAmt+.12*twi);
+  skyZ=mix(skyZ,skyZ*vec3(1.03,.97,1.03)+.025,.6*dayAmt);
+  L*=vec3(1.02,.98,1.);
+}

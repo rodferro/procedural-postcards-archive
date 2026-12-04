@@ -9,6 +9,13 @@
         "autumn",
         "winter"
       ]
+    },
+    "japan": {
+      "name": "Japanese garden",
+      "default": "spring",
+      "seasons": [
+        "spring"
+      ]
     }
   }
 }

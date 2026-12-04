@@ -1,0 +1,48 @@
+vec3 world(vec2 q,bool refl){
+  q.x+=uPan; // world coordinates
+  vec3 c;
+  float hh=hillJ(q.x),ch=cone(q.x);
+  if(q.y<hh){
+    // hills: fresh greens with pink drifts of distant cherry trees
+    float g=fbm2(q*vec2(36.,54.));
+    vec3 hill=mix(vec3(.25,.40,.25),vec3(.33,.49,.29),step(.5,g));
+    if(.65*n2(q*vec2(16.,26.)+vec2(5.,2.))+.35*n2(q*vec2(41.,60.))>.58) hill=mix(vec3(.80,.58,.66),vec3(.92,.74,.80),step(.5,g));
+    c=mix(hill*L,skyH,.3+uDark*.3);
+  }else if(q.y<ch){
+    float lf=litF(cone(q.x+lightSide*.03)<q.y+.015);
+    vec3 rock=mix(vec3(.34,.37,.52),vec3(.47,.50,.65),lf);
+    float sl=hy+.19+.04*(fbm1(q.x*11.)-.5)-.06*pow(n1(q.x*34.+3.),3.); // ragged snowline, with streaks down the gullies
+    if(q.y>sl) rock=mix(vec3(.72,.76,.88),vec3(.96,.96,1.),lf);
+    c=mix(rock*L,skyH,.42+uDark*.4);
+  }else c=sky(q);
+  // pagoda on the left hill
+  float px=pagX();
+  vec2 pp=q-vec2(px,hillJ(px)-.008);
+  if(pp.y>0.&&pp.y<.22&&pagoda(pp)) c=mix(vec3(.15,.11,.14)*L,skyH,.26+uDark*.3);
+  // trees along the far bank, green and pink
+  if(q.y<hy+.07&&q.y>hy-.003) for(int o=-1;o<=1;o++){
+    float w=.024,ci=floor(q.x/w)+float(o);
+    if(n1(ci*.17+8.)<.3) continue;
+    float rr=(.009+.012*hash21(vec2(ci,5.)))*(.6+.4*smoothstep(.3,.7,n1(ci*.21+3.)));
+    vec2 cc=vec2((ci+.5+(hash21(vec2(ci,4.))-.5)*.5)*w,hy+rr*.95+.004);
+    vec2 dd=(q-cc)*vec2(1.,1.15);
+    if(length(dd)<rr*(.85+.3*n2(q*160.+ci))){
+      float lf=litF(dd.x*lightSide+dd.y*.5>0.);
+      vec3 tc=hash21(vec2(ci,6.))<.45?mix(vec3(.80,.56,.64),vec3(.95,.77,.83),lf):mix(vec3(.18,.31,.20),vec3(.28,.45,.27),lf);
+      c=mix(tc*L,skyH,.16+uDark*.3);
+    }else if(abs(q.x-cc.x)<.0014&&q.y<cc.y) c=mix(vec3(.18,.13,.11)*L,skyH,.2);
+  }
+  // torii on the far bank, flanked by two small stone lanterns
+  float tx=span*(aspect<1.?.78:.7);
+  float tk=torii(q-vec2(tx,hy-.002),.95);
+  if(tk>0.) c=mix((tk>1.5?vec3(.09,.08,.08):vec3(.80,.23,.13))*L,skyH,.12);
+  for(int i=0;i<2;i++){
+    vec2 lp=q-vec2(tx+(float(i)*2.-1.)*.05,hy-.002);
+    if(abs(lp.x)<.0016&&lp.y>0.&&lp.y<.016) c=mix(vec3(.45,.44,.42)*L,skyH,.2);
+    if(abs(lp.x)<.0032&&lp.y>=.016&&lp.y<.024) c=mix(vec3(.50,.49,.46)*L,skyH,.2);
+    if(abs(lp.x)<.0055-(lp.y-.024)*.4&&lp.y>=.024&&lp.y<.029) c=mix(vec3(.38,.37,.36)*L,skyH,.2);
+  }
+  // pastel haze over the far bank, thicker at dawn
+  c=mix(c,hazeC,exp(-pow((q.y-hy)/.06,2.))*(.24+.4*dawnH));
+  return c;
+}
