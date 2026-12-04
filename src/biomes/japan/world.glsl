@@ -39,8 +39,10 @@ vec3 world(vec2 q,bool refl){
   for(int i=0;i<2;i++){
     vec2 lp=q-vec2(tx+(float(i)*2.-1.)*.05,hy-.002);
     if(abs(lp.x)<.0016&&lp.y>0.&&lp.y<.016) c=mix(vec3(.45,.44,.42)*L,skyH,.2);
-    if(abs(lp.x)<.0032&&lp.y>=.016&&lp.y<.024) c=mix(vec3(.50,.49,.46)*L,skyH,.2);
+    float on=lampOn(3.+float(i))*flick(3.+float(i));
+    if(abs(lp.x)<.0032&&lp.y>=.016&&lp.y<.024){c=mix(vec3(.50,.49,.46)*L,skyH,.2);if(abs(lp.x)<.0018) c+=LAMP*on*.9;}
     if(abs(lp.x)<.0055-(lp.y-.024)*.4&&lp.y>=.024&&lp.y<.029) c=mix(vec3(.38,.37,.36)*L,skyH,.2);
+    if(on>0.) c+=LAMP*on*glow(lp,vec2(0.,.02),140.)*.45;
   }
   // pastel haze over the far bank, thicker at dawn
   c=mix(c,hazeC,exp(-pow((q.y-hy)/.06,2.))*(.24+.4*dawnH));

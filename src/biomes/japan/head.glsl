@@ -8,6 +8,16 @@ float dawnH;        // dawn haze strength, 0..1
 vec3 hazeC;         // the pastel haze color
 float BX, BW, BA, BY; // bridge: center x, half span, arch height, waterline (screen space)
 float RX, RY;       // stone lantern: x and the waterline of its rock
+float SEGW, YTOP;   // paper lantern string: span between posts, height of the post tops
+float yoz;          // yozakura: how much the lit lanterns warm the blossoms at night
+
+// ---- lanterns: lit one by one from just before sunset, in the order of their numbers i, and put out one by one
+// after dawn. Numbers: 0 the stone lantern, 1-2 the bridge's end-post lanterns, 3-4 those by the torii, 5 on the
+// paper lanterns from left to right.
+const vec3 LAMP=vec3(1.,.66,.36); // warm lantern light
+float lampOn(float i){return uTod>.5?smoothstep(.742+i*.0032,.746+i*.0032,uTod):1.-smoothstep(.235+i*.0016,.239+i*.0016,uTod);}
+float flick(float i){return .84+.16*n1(cyc(2.3,289.)+i*13.7);} // a gentle flicker, different for each lantern
+float glow(vec2 q,vec2 c,float k){return exp(-length(q-c)*k);}
 
 float pagX(){return span*(aspect<1.?.2:.31);} // the pagoda's hill, world x
 float hillJ(float x){return hy+.022+.045*fbm1(x*3.+11.)+.07*exp(-pow((x-pagX())/.09,2.));} // far hills, world x
