@@ -28,11 +28,28 @@
   <p class="hint">Tap the scene to hide or show this panel.</p>
 </div>
 
-<script id="fs" type="x-shader/x-fragment">{{src/shader.glsl}}
+<!-- The fragment shader is assembled in setupGL(): glsl-engine, then glsl-<biome>, then glsl-main. -->
+<script id="glsl-engine" type="x-shader/x-fragment">{{src/engine/common.glsl}}
+{{src/engine/sky.glsl}}
+{{src/engine/weather.glsl}}
+</script>
+<script id="glsl-lake" type="x-shader/x-fragment">{{src/biomes/lake/head.glsl}}
+{{src/biomes/lake/world.glsl}}
+{{src/biomes/lake/scene.glsl}}
+</script>
+<script id="glsl-main" type="x-shader/x-fragment">{{src/engine/main.glsl}}
 </script>
 
 <script>
-{{src/main.js}}
+(()=>{
+{{src/engine/core.js}}
+{{src/engine/weather.js}}
+{{src/engine/audio.js}}
+{{src/biomes/lake/biome.js}}
+{{src/engine/ui.js}}
+{{src/engine/loop.js}}
+{{src/engine/export.js}}
+})();
 </script>
 </body>
 </html>
