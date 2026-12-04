@@ -632,7 +632,7 @@ vec3 world(vec2 q,bool refl){
     }else if(abs(q.x-cc.x)<.0014&&q.y<cc.y) c=mix(vec3(.18,.13,.11)*L,skyH,.2);
   }
   // torii on the far bank, flanked by two small stone lanterns
-  float tx=span*(aspect<1.?.78:.7);
+  float tx=span*(aspect<1.?.78:.64);
   float tk=torii(q-vec2(tx,hy-.002),.95);
   if(tk>0.) c=mix((tk>1.5?vec3(.09,.08,.08):vec3(.80,.23,.13))*L,skyH,.12);
   for(int i=0;i<2;i++){
@@ -647,34 +647,67 @@ vec3 world(vec2 q,bool refl){
   c=mix(c,hazeC,exp(-pow((q.y-hy)/.06,2.))*(.24+.4*dawnH));
   return c;
 }
-// the red arched (drum) bridge, p in screen space; rgb, and a=1 where the bridge is
+// the red drum bridge (taiko-bashi) seen from the side, p in screen space; rgb, and a=1 where the bridge is.
+// A high, nearly semicircular girder carrying the deck and a railing; its ends land on the two islets.
 vec4 bridge(vec2 p){
-  float u=(p.x-BX)/BW,rh=.024*fsJ;
-  if(abs(u)>1.04||p.y<BY-.002||p.y>BY+BA+rh+.02*fsJ) return vec4(0.);
-  float au=min(abs(u),1.);
-  float yd=BY+.006*fsJ+BA*pow(1.-au*au,.7); // top of the deck
-  float th=.02*fsJ,ry=p.y-yd;
+  float u=(p.x-BX)/BW,rh=.026*fsJ;
+  if(abs(u)>1.04||p.y<BY||p.y>BY+BA+rh+.024*fsJ) return vec4(0.);
+  float au=min(abs(u),1.),pu=abs(u);
+  float yd=BY+.012*fsJ+BA*pow(1.-au*au,.6); // top of the deck
+  float th=.024*fsJ,ry=p.y-yd;
   vec3 red=vec3(.78,.20,.12),c=vec3(0.),e=vec3(0.);
   float lf=litF(u*lightSide>0.);
   bool hit=false;
-  // deck: a vermilion side beam under a thin wooden walking edge
-  if(abs(u)<1.&&ry<0.&&ry>-th){c=ry>-1.5/H?vec3(.45,.33,.24):ry<-th+1.5/H?red*.55:red*mix(.75,.9,lf);hit=true;}
-  // piers under the low ends
-  float pu=abs(u);
-  if(!hit&&ry<-th&&(abs(pu-.62)*BW<.0035||abs(pu-.84)*BW<.0035)){c=red*.6;hit=true;}
-  if(!hit&&ry<-th&&p.y<BY+.004&&pu>.55) {c=vec3(.10,.08,.08);hit=true;} // dark footing at the water
-  // railing: posts, a top rail and a middle rail
-  if(!hit&&abs(u)<1.&&ry>=0.&&ry<rh){
-    bool post=abs(fract(u*5.+.5)-.5)/5.*BW<.003;
-    if(post||ry>rh-.006||abs(ry-rh*.45)<.0022){c=red*mix(.85,1.05,lf);hit=true;}
+  // the girder: the deck boards seen just from above, the vermilion face, a shadowed underside
+  if(pu<1.&&ry<0.&&ry>-th){c=ry>-2./H?vec3(.55,.42,.30):ry<-th+2./H?red*.45:red*mix(.78,.95,lf);hit=true;}
+  // railing: posts, a top rail, a middle rail and a low rail along the deck
+  if(!hit&&pu<1.&&ry>=0.&&ry<rh){
+    bool post=abs(fract(u*6.+.5)-.5)/6.*BW<.0028*fsJ+.001;
+    if(post||ry>rh-.006*fsJ||abs(ry-rh*.5)<.0018*fsJ+.0007||ry<.003*fsJ){c=red*mix(.88,1.06,lf);hit=true;}
   }
-  // bronze caps (giboshi) on the next posts in, and small lanterns on the two end posts
-  if(!hit&&pu>.78&&pu<.97&&abs(fract(u*5.+.5)-.5)/5.*BW<.004&&ry>=rh&&ry<rh+.006*fsJ){c=vec3(.55,.45,.24)*mix(.8,1.1,lf);hit=true;}
-  if(!hit&&pu>.97&&abs(pu-1.)*BW<.0045*fsJ&&ry>=rh&&ry<rh+.016*fsJ){
+  // bronze caps (giboshi) on the posts next to the ends, and small lanterns on the two end posts
+  float postd=abs(fract(u*6.+.5)-.5)/6.*BW;
+  if(!hit&&pu>.75&&pu<.95&&postd<.0042*fsJ+.001&&ry>=rh&&ry<rh+.007*fsJ){c=vec3(.58,.47,.25)*mix(.8,1.1,lf);hit=true;}
+  if(!hit&&pu>.95&&postd<.0048*fsJ+.001&&ry>=rh&&ry<rh+.017*fsJ){
     hit=true;c=vec3(.9,.86,.76);
-    if(ry>rh+.012*fsJ) c=vec3(.1,.08,.07); else{float i=u<0.?1.:2.;e=LAMP*lampOn(i)*flick(i)*1.1;}
+    if(ry>rh+.013*fsJ) c=vec3(.1,.08,.07); else{float i=u<0.?1.:2.;e=LAMP*lampOn(i)*flick(i)*1.1;}
   }
   return hit?vec4(c*L+e,1.):vec4(0.);
+}
+// the two banks the bridge lands on (left i=0, right i=1), p in screen space: islets walled with stacked stones
+// (ishigaki) from their waterline IY() up to a mossy top with azaleas, and a small pine on the right one
+float IX(float i){return BX+(i<.5?-BW-.07*fsJ:BW+.09*fsJ);}
+float IR(float i){return (i<.5?.12:.14)*fsJ;}
+float IY(){return BY-.016*fsJ;}
+vec4 islet(vec2 p,float i){
+  float s=(p.x-IX(i))/IR(i);
+  if(abs(s)>=1.||p.y<IY()-.001) return vec4(0.);
+  float top=BY+.006*fsJ+.016*fsJ*pow(1.-s*s,.35)+.004*fsJ*(n1(p.x*90.+i*9.)-.5)+.012*fsJ*smoothstep(.45,.85,n1(p.x*45.+i*17.));
+  vec3 c;bool hit=false;
+  if(p.y<top){
+    hit=true;
+    float hh=hash21(floor(p*H)+i);
+    c=mix(vec3(.22,.36,.18),vec3(.30,.46,.22),step(.5,hh));                         // moss and grass
+    if(n2(p*vec2(70.,90.)+i*5.)>.6) c=mix(vec3(.72,.24,.42),vec3(.86,.36,.54),step(.5,hh)); // azaleas
+    float wt=BY+.004*fsJ+.008*fsJ*pow(1.-s*s,.35);
+    if(p.y<wt){ // stone wall: courses of irregular blocks with dark joints
+      float row=floor((p.y-IY())*H/3.),bx=(p.x*H+hash11(row+i*7.)*6.)/(4.+2.*hash11(row+3.));
+      float j=min(fract(bx),1.-fract(bx))*4.;
+      c=mix(vec3(.34,.34,.32),vec3(.48,.47,.43),hash21(vec2(floor(bx),row+i*11.)))*mix(.75,1.,litF(s*lightSide>0.));
+      if(j<.6||fract((p.y-IY())*H/3.)<.3) c*=.62;
+    }
+  }
+  // a small pine on the right islet
+  if(i>.5){
+    vec2 t=p-vec2(IX(i)+.05*fsJ,top-.002);
+    float ph=.06*fsJ,tt=t.y/ph;
+    if(t.y>0.&&tt<1.){
+      if(abs(t.x)<.002*fsJ+.0007&&tt<.4){c=vec3(.2,.14,.11);hit=true;}
+      float w=(.024-.013*tt)*fsJ*(fract(tt*3.)<.55?1.:.55);
+      if(tt>.25&&abs(t.x-.004*fsJ*tt)<w&&fract(tt*3.)<.7){c=mix(vec3(.10,.20,.14),vec3(.16,.29,.18),litF(t.x*lightSide>0.));hit=true;}
+    }
+  }
+  return hit?vec4(c*L,1.):vec4(0.);
 }
 // stone lantern (toro) standing on the rock, p in screen space, base at (RX, RY+.006)
 vec4 toro(vec2 p){
@@ -692,33 +725,53 @@ vec4 toro(vec2 p){
   if(hit&&hash21(floor(p*H))<.15) c*=vec3(.8,.95,.75);                   // moss
   return hit?vec4(c*L+e,1.):vec4(0.);
 }
+// canopy blobs of the left tree (x from its trunk, y from the top of the frame when scaled; z radius)
+const vec3 BL[9]=vec3[9](vec3(.18,.74,.16),vec3(.02,.76,.15),vec3(.30,.67,.11),vec3(-.08,.66,.11),vec3(.12,.92,.19),
+  vec3(.32,.86,.14),vec3(.24,1.04,.17),vec3(-.06,.98,.16),vec3(.42,.77,.08));
+float fyJ(){return (fsJ-.5)*2.;} // 0 portrait .. 1 wide
+// canopy space for a tree: scaled from the top of the frame, smaller in portrait
+vec2 canopyP(vec2 q,float bx,float dir){return vec2((q.x-bx)*dir/fsJ,(q.y-1.)/mix(.75,1.,fyJ())+1.);}
+float canopyR(){return mix(.86,1.,fyJ());}
+// how far inside the canopy (smooth outline, no texture): >0 inside; used to hide the sun and moon
+float canopyK(vec2 q,float bx,float dir,vec2 v){
+  vec2 p=canopyP(q,bx,dir);float k=-1.;
+  for(int i=0;i<9;i++){vec3 b=BL[i];b.xy+=v*float(i%3);k=max(k,1.-length(p-b.xy)/(b.z*canopyR()));}
+  return k;
+}
 // one of the two framing cherry trees: base x bx, dir 1 (left tree) or -1 (mirrored, right tree), v a variation
 // offset. Returns rgb and a=1 where trunk, branches or blossoms are.
 vec4 cherry(vec2 q,float bx,float dir,vec2 v){
-  float lx=(q.x-bx)*dir/fsJ;
+  float lx=(q.x-bx)*dir/fsJ,fy=fyJ();
   if(lx<-.3||lx>.65) return vec4(0.);
-  // canopy: overlapping blobs with ragged edges, blossom clumps and a few gaps. Scaled from the top of the frame, so a
-  // narrow (portrait) frame keeps it in the top corner.
-  float fy=(fsJ-.5)*2.;
-  vec2 p=vec2(lx,(q.y-1.)/mix(.75,1.,fy)+1.);
-  const vec3 BL[9]=vec3[9](vec3(.18,.74,.16),vec3(.02,.76,.15),vec3(.30,.67,.11),vec3(-.08,.66,.11),vec3(.12,.92,.19),
-    vec3(.32,.86,.14),vec3(.24,1.04,.17),vec3(-.06,.98,.16),vec3(.42,.77,.08));
-  float en=n2(q*vec2(28.,32.)+v*40.),bestK=-1.,lit=0.;
+  // canopy: overlapping blobs with ragged edges, made of blossom clumps that catch the light on top, darker toward the
+  // underside, with dark crevices between clumps and a few gaps
+  vec2 p=canopyP(q,bx,dir);
+  float en=n2(q*vec2(28.,32.)+v*40.),bestK=-1.,lit=0.,bottom=1.;
   if(p.y>.5) for(int i=0;i<9;i++){
     vec3 b=BL[i];b.xy+=v*float(i%3);
-    vec2 d=p-b.xy;float r=b.z*(.82+.36*en);
+    vec2 d=p-b.xy;float r=b.z*canopyR()*(.85+.3*en);
     float k=1.-length(d)/r;
-    if(k>bestK){bestK=k;lit=clamp(.5+.45*d.y/r+.35*lightSide*lightK*d.x*dir/r,0.,1.);}
+    if(k>bestK){bestK=k;lit=clamp(.5+.5*d.y/r+.3*lightSide*lightK*d.x*dir/r,0.,1.);}
+    bottom=min(bottom,b.y-b.z);
   }
   if(bestK>0.){
-    float tx=n2(q*vec2(85.,95.)+v*17.),tx2=hash21(floor(q*H)+v);
-    if(!(bestK<.18&&tx<.32)){ // ragged holes near the edge let the sky and branches through
-      float lv=clamp(lit*.8+tx*.5-.15+(tx2-.5)*.15,0.,1.);
-      vec3 bc=lv<.33?vec3(.78,.52,.64):lv<.66?vec3(.92,.71,.80):vec3(.99,.88,.92);
-      if(tx<.2&&bestK>.25) bc=vec3(.55,.36,.42); // shadowed hollows inside the canopy
-      // yozakura: at night the lit lanterns below wash the blossoms warm pink, most on the lower branches
-      return vec4(bc*mix(L,vec3(1.),.08)+bc*vec3(1.,.55,.5)*yoz*(1.-smoothstep(.45,1.05,q.y)),1.);
+    // clumps: the nearest of jittered points on a grid (cellular), each lit from above
+    vec2 cp=p/.075,ci=floor(cp),cc=vec2(0.);float d1=9.,d2=9.,ch=0.;
+    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+      vec2 g=ci+vec2(i,j),o=g+.1+.8*vec2(hash21(g+v*7.),hash21(g+v*7.+3.1));
+      float d=length((cp-o)*vec2(1.,1.25));
+      if(d<d1){d2=d1;d1=d;cc=o;ch=hash21(g+v*7.+9.);}else if(d<d2)d2=d;
     }
+    float seam=d2-d1,dy=cp.y-cc.y; // seam is small between clumps
+    if(bestK<.18&&seam<.25&&dy<.1) return vec4(0.);     // ragged outline
+    if(ch<.06&&seam<.35&&bestK<.6&&dy<0.) return vec4(0.); // a few gaps inside
+    float clit=clamp(.5+.9*dy+.35*lightSide*lightK*(cp.x-cc.x)*dir,0.,1.);
+    float under=smoothstep(bottom+.02,bottom+.25,p.y);  // the underside of the canopy is in shade
+    float lv=.45*lit+.25*clit+.35*under-.1+(ch-.5)*.12+(hash21(floor(q*H)+v)-.5)*.1;
+    if(seam<.12&&dy<-.15) lv-=.22;                      // shadow under each clump
+    vec3 bc=lv<.28?vec3(.66,.42,.54):lv<.5?vec3(.84,.60,.71):lv<.72?vec3(.95,.78,.85):vec3(1.,.92,.94);
+    // yozakura: at night the lit lanterns below wash the blossoms warm pink, most on the lower branches
+    return vec4(bc*mix(L,vec3(1.),.08)+bc*vec3(1.,.55,.5)*yoz*(1.-smoothstep(.45,1.05,q.y)),1.);
   }
   // trunk and branches: tapered capsules, scaled from the ground (taller in portrait, to reach the canopy)
   p=vec2(lx,q.y*mix(.88,1.,fy));
@@ -749,12 +802,12 @@ vec3 paperLantern(float x){
 }
 // light centers: the stone lantern's window and the bridge's end-post lanterns
 vec2 toroWin(){float s=fsJ*1.6;return vec2(RX,RY+.056*s);}
-vec2 bridgeLamp(float sd){return vec2(BX+sd*BW,BY+.006*fsJ+.032*fsJ);}
+vec2 bridgeLamp(float sd){return vec2(BX+sd*BW*.975,BY+.012*fsJ+BA*.09+.026*fsJ+.009*fsJ);}
 
 vec3 biomeScene(vec2 q){
   dawnH=smoothstep(.20,.245,uTod)*(1.-smoothstep(.31,.40,uTod))*(1.-uRain)*(1.-smoothstep(.9,1.4,uWind));
   hazeC=mix(skyH*1.05+.04,vec3(.93,.86,.90)*L,.5);
-  BX=aspect*.5; BW=.3*fsJ; BA=.07*fsJ; BY=hy-(.08+.04*fsJ);
+  BX=aspect*.5; BW=.27*fsJ; BA=.085*fsJ; BY=hy-(.08+.04*fsJ);
   RX=aspect*.24; RY=shoreJ(RX)+.045;
   SEGW=aspect/ceil(aspect/.42); YTOP=.2;
   yoz=lampOn(5.+1.5*ceil(aspect/.42))*.55*(1.-dayAmt); // the string's middle lantern stands for all of them
@@ -766,20 +819,35 @@ vec3 biomeScene(vec2 q){
   }else{
     // pond: the far world mirrored about hy; the bridge and the stone lantern about their own waterlines
     vec2 rq=waterWaves(q,hy);
+    // a sun or moon hidden behind a cherry canopy leaves no reflection: dim them for the water only
+    float su=sunUp,mu=moonUp;
+    float off=.07*(1.-fyJ());
+    for(int i=0;i<2;i++){
+      vec2 lp=i==0?sunP:moonP;lp.x-=uPan;
+      float k=max(canopyK(lp,aspect*.06-off,1.,vec2(0.)),canopyK(lp,aspect*.95+off,-1.,vec2(.03,-.04)));
+      float vis=1.-smoothstep(-.12,.12,k);
+      if(i==0) sunUp=mix(-.3,su,vis); else moonUp=mix(-.3,mu,vis);
+    }
     vec3 r=world(rq,true);
-    float disp=rq.x-q.x;
-    if(q.y<BY){vec4 b=bridge(vec2(q.x+disp,2.*BY-q.y+(wWav-.5)*(BY-q.y)*.04));r=mix(r,b.rgb,b.a);}
+    float disp=rq.x-q.x,iy=IY();
+    if(q.y<iy){
+      vec2 m=vec2(q.x+disp,2.*iy-q.y+(wWav-.5)*(iy-q.y)*.04);
+      vec4 b=islet(m,0.);if(b.a==0.)b=islet(m,1.);r=mix(r,b.rgb,b.a);
+      b=bridge(m);r=mix(r,b.rgb*.85,b.a);
+    }
     if(q.y<RY){vec4 t=toro(vec2(q.x+disp,2.*RY-q.y));r=mix(r,t.rgb,t.a);}
     vec3 wb=mix(vec3(.02,.05,.07),vec3(.11,.26,.26),dayAmt); // jade
     wb=mix(wb,vec3(.36,.22,.26),twi*.4);
     col=waterShade(r,wb,q);
+    sunUp=su;moonUp=mu;
     if(uRain>0.) col=waterRain(col,q);
     if(wDepth<.004) col=mix(col,col+.05,.6);
     // the lit lanterns: mirrored halos of the stone lantern and the bridge lanterns; the paper lanterns hang in front
     // of the water, so their light shows as warm shimmer on the water nearest the bank
     if(night>0.||on0>0.){
       vec2 tw=toroWin(),b1=bridgeLamp(-1.),b2=bridgeLamp(1.);
-      col+=LAMP*(on0*glow(q,vec2(tw.x,2.*RY-tw.y),70.)+on1*glow(q,vec2(b1.x,2.*BY-b1.y),90.)+on2*glow(q,vec2(b2.x,2.*BY-b2.y),90.))*.35;
+      float iy2=2.*IY();
+      col+=LAMP*(on0*glow(q,vec2(tw.x,2.*RY-tw.y),70.)+on1*glow(q,vec2(b1.x,iy2-b1.y),90.)+on2*glow(q,vec2(b2.x,iy2-b2.y),90.))*.35;
       float dy=q.y-shore;
       if(dy<.1){
         vec3 pl=paperLantern(q.x);
@@ -799,7 +867,9 @@ vec3 biomeScene(vec2 q){
     vec2 rd=(q-vec2(RX,RY))/vec2(.05*fsJ,.014*fsJ);
     if(length(rd)<1.&&q.y>RY-.006) col=mix(vec3(.24,.25,.22),vec3(.36,.38,.32),step(.5,n2(q*90.)))*L;
   }
-  vec4 b=bridge(q);col=mix(col,b.rgb,b.a);
+  vec4 b=islet(q,0.);col=mix(col,b.rgb,b.a);
+  b=islet(q,1.);col=mix(col,b.rgb,b.a);
+  b=bridge(q);col=mix(col,b.rgb,b.a);
   vec4 t=toro(q);col=mix(col,t.rgb,t.a);
   if(on0+on1+on2>0.) col+=LAMP*(on0*glow(q,toroWin(),70.)+on1*glow(q,bridgeLamp(-1.),90.)+on2*glow(q,bridgeLamp(1.),90.))*.5;
   // dawn haze lying on the pond (drawn after the water, so not reflected)
@@ -852,7 +922,7 @@ vec3 biomeScene(vec2 q){
   }
   if(pon>0.&&q.y<ytop+.08) col+=LAMP*pon*glow(q,pl.xy,38.)*.4; // halo
   // the framing cherry trees
-  float off=.07*(1.-(fsJ-.5)*2.); // in portrait the trunks stand partly outside the frame
+  float off=.07*(1.-fyJ()); // in portrait the trunks stand partly outside the frame
   vec4 ct=cherry(q,aspect*.06-off,1.,vec2(0.));col=mix(col,ct.rgb,ct.a);
   ct=cherry(q,aspect*.95+off,-1.,vec2(.03,-.04));col=mix(col,ct.rgb,ct.a);
   if(uRain>0.) col=rainFall(q,col);

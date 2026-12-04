@@ -33,7 +33,7 @@ vec3 world(vec2 q,bool refl){
     }else if(abs(q.x-cc.x)<.0014&&q.y<cc.y) c=mix(vec3(.18,.13,.11)*L,skyH,.2);
   }
   // torii on the far bank, flanked by two small stone lanterns
-  float tx=span*(aspect<1.?.78:.7);
+  float tx=span*(aspect<1.?.78:.64);
   float tk=torii(q-vec2(tx,hy-.002),.95);
   if(tk>0.) c=mix((tk>1.5?vec3(.09,.08,.08):vec3(.80,.23,.13))*L,skyH,.12);
   for(int i=0;i<2;i++){
