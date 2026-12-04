@@ -7,29 +7,12 @@ vec3 biomeScene(vec2 q){
     col=world(q,false);
   }else{
     // lake
-    float depth=hy-q.y;
-    float zf=1./(depth+.025);
-    float wx=q.x*4.*zf*.12,wy=zf*.9;
-    float w1=n2(vec2(wx+dcyc(.05,289.),wy-cyc(.35,289.)));
-    float w2=n2(vec2(wx*2.3+dcyc(.115,289.)+4.,wy*2.3-cyc(.605,289.))); // the old n2(wp*2.3+vec2(4.,uTime*.2))
-    float wav=w1*.65+w2*.35;
-    float disp=(wav-.5)*(.006+depth*.05)*(.6+.6*uWind)*(1.+uRain*1.5);
-    vec2 rq=vec2(q.x+disp,2.*hy-q.y+(wav-.5)*depth*.04);
+    vec2 rq=waterWaves(q,hy);
+    float depth=wDepth,zf=wZf;
     vec3 r=world(rq,true);
     vec3 wb=mix(vec3(.02,.04,.08),vec3(.10,.24,.33),dayAmt);
     wb=mix(wb,vec3(.35,.2,.22),twi*.4);
-    float ra=mix(.82,.5,smoothstep(0.,.3,depth));
-    col=mix(wb,r*.9,ra);
-    // ripple highlights
-    float hl=step(.7,wav)*smoothstep(.0,.02,depth);
-    col+=hl*mix(vec3(.04,.05,.08),vec3(.12,.14,.16),dayAmt);
-    // glitter path under sun / moon
-    float g=n2(vec2(q.x*70.,zf*14.-cyc(1.5,289.)));
-    float sw=.02+depth*.35;
-    float sg=exp(-pow((q.x+uPan-sunP.x)/sw,2.))*step(.8,g)*smoothstep(-.05,.15,sunUp)*(1.-.75*dayAmt)*(1.-uCov);
-    col+=sg*mix(vec3(1.,.6,.3),vec3(1.,.95,.8),dayAmt)*.8;
-    float mg=exp(-pow((q.x+uPan-moonP.x)/(sw*.7),2.))*step(.84,g)*smoothstep(0.,.15,moonUp)*night*(1.-uCov)*step(.04,abs(uMoon-.5));
-    col+=mg*vec3(.6,.65,.75);
+    col=waterShade(r,wb,q);
     // winter: ice sheet from the near shore outwards
     if(WIN){
       float iceEdge=(hy-shore)-(.04+.06*fbm1(q.x*3.3+7.));
@@ -40,18 +23,7 @@ vec3 biomeScene(vec2 q){
       ic=mix(ic,r,.15)*L;
       col=mix(col,ic,ice);
     }
-    // rain ripples on the lake plane
-    if(uRain>0.&&!WIN){
-      vec2 P=vec2((q.x-aspect*.5)*zf,zf)*5.;
-      vec2 ci=floor(P);
-      float rh=hash21(ci+uSeed);
-      if(rh<uRain*.8){
-        vec2 f=fract(P)-.5-(vec2(hash21(ci+3.1),hash21(ci+7.7))-.5)*.4;
-        float tt=fract(cyc(.9,1.)+rh*13.);
-        float ring=smoothstep(.07,.0,abs(length(f)-tt*.42))*(1.-tt);
-        col+=ring*mix(vec3(.12,.14,.18),vec3(.35,.38,.42),dayAmt)*smoothstep(.015,.08,depth);
-      }
-    }
+    if(uRain>0.&&!WIN) col=waterRain(col,q);
     // shore line foam
     if(depth<.004) col=mix(col,col+.06,.6);
     // autumn: a few leaves floating near the near bank, drifting with the wind
@@ -171,23 +143,11 @@ vec3 biomeScene(vec2 q){
     // carry some higher
     float la=(.0012+.008*gst)*(1.-.75*uRain)*mix(smoothstep(.95,.2,q.y),1.,gst*.5);
     for(int k=0;k<3;k++){
-      float fk=float(k),sc=120.-fk*35.;
-      vec2 sp=q*sc;
-      sp.y+=cyc((.035+fk*.025)*sc,289.);
-      sp.x+=dcyc((.07+fk*.05)*sc,289.)+sin(cyc(1.3,TAU)+sp.y*(TAU*8./289.)+fk*2.)*.35
-           +sin(cyc(.37,TAU)+sp.y*(TAU*3./289.)+fk)*(.3+1.2*gst);
-      vec2 ci=mod(floor(sp),289.);
-      float h=hash21(ci+fk*23.+uSeed+.5);
-      if(h<la*(fk<.5?.4:fk<1.5?.8:1.)){
-        vec2 d=(fract(sp)-.5-.3*(vec2(hash21(ci+5.),hash21(ci+11.))-.5))*H/sc; // canvas pixels from the leaf
-        float a=cyc(1.+floor(hash21(ci+13.)*4.)*.5,TAU)+h*977.; // tumbling angle; four speeds, picked per leaf
-        vec2 r=vec2(cos(a),sin(a));
-        if(abs(dot(d,r))<(fk<1.5?.9:1.5)&&abs(dot(d,vec2(-r.y,r.x)))<.55){
-          float hc=hash21(ci+fk*7.+2.);
-          vec3 lc=hc<.3?vec3(.80,.37,.10):hc<.55?vec3(.68,.17,.10):hc<.8?vec3(.86,.65,.18):vec3(.46,.29,.14);
-          lc*=.8+.2*sin(a*2.); // the underside shows as it turns
-          col=mix(col,lc*L*mix(.55,1.,dayAmt),.95);
-        }
+      float fk=float(k),h,hc,a;
+      if(tumble(q,k,gst,la*(fk<.5?.4:fk<1.5?.8:1.),vec2(1.),h,hc,a)){
+        vec3 lc=hc<.3?vec3(.80,.37,.10):hc<.55?vec3(.68,.17,.10):hc<.8?vec3(.86,.65,.18):vec3(.46,.29,.14);
+        lc*=.8+.2*sin(a*2.); // the underside shows as it turns
+        col=mix(col,lc*L*mix(.55,1.,dayAmt),.95);
       }
     }
   }

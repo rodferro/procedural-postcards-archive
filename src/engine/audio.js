@@ -14,7 +14,8 @@ if(!mix||typeof mix!=='object')mix={};
 const mixV=k=>typeof mix[k]==='number'&&isFinite(mix[k])?Math.min(200,Math.max(0,mix[k])):100; // ignore bad saved values
 // builds the Sound mixer sliders for the current biome's buses
 function buildMixer(){
-  const MIXK=mixBuses();
+  // no Thunder slider in a biome whose seasons have no lightning
+  const MIXK=mixBuses().filter(([k])=>k!=='thunder'||Object.values(B.seasons).some(s=>s.lightning));
   $('mixer').innerHTML=MIXK.map(([k,l])=>`<div class="row"><label for="mx-${k}">${l}</label><input id="mx-${k}" type="range" min="0" max="200" step="5" value="${mixV(k)}"><output id="mo-${k}">${mixV(k)}%</output></div>`).join('')+'<button id="mixReset" type="button">Reset mix</button>';
   for(const[k]of MIXK)$('mx-'+k).addEventListener('input',e=>setMix(k,+e.target.value));
   $('mixReset').addEventListener('click',()=>{for(const[k]of MIXK)setMix(k,100);});

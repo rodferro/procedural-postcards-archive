@@ -33,11 +33,10 @@
 <script id="glsl-engine" type="x-shader/x-fragment">{{src/engine/common.glsl}}
 {{src/engine/sky.glsl}}
 {{src/engine/weather.glsl}}
+{{src/engine/water.glsl}}
+{{src/engine/particles.glsl}}
 </script>
-<script id="glsl-lake" type="x-shader/x-fragment">{{src/biomes/lake/head.glsl}}
-{{src/biomes/lake/world.glsl}}
-{{src/biomes/lake/scene.glsl}}
-</script>
+{{biomes:glsl}}
 <script id="glsl-main" type="x-shader/x-fragment">{{src/engine/main.glsl}}
 </script>
 
@@ -46,7 +45,7 @@
 {{src/engine/core.js}}
 {{src/engine/weather.js}}
 {{src/engine/audio.js}}
-{{src/biomes/lake/biome.js}}
+{{biomes:js}}
 {{src/engine/ui.js}}
 {{src/engine/loop.js}}
 {{src/engine/export.js}}

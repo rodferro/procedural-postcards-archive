@@ -7,9 +7,13 @@ ROOT = Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "dist" / "index.html").as_uri()  # built from src/ by tools/build.py; open_scene rebuilds it first
 RENDERS = ROOT / "renders"  # gitignored
 STATES = ("clear", "cloudy", "rain", "storm", "flurries")
-# each biome's seasons, the first being its default; must match the descriptors in src/biomes/*/biome.js
-BIOMES = {"lake": ("summer", "autumn", "winter")}
-DEFAULT_BIOME = "lake"
+# Renders always use the current src/: build first (atomic and only on change, so parallel runs are safe). The biomes
+# and their seasons come from the manifest build.py generates from the descriptors.
+build.write(build.build())
+_MANIFEST = json.loads(build.MANIFEST.read_text())
+BIOMES = {b: v["seasons"] for b, v in _MANIFEST["biomes"].items()}
+SEASON_DEFAULT = {b: v["default"] for b, v in _MANIFEST["biomes"].items()}
+DEFAULT_BIOME = _MANIFEST["default"]
 SEASONS = tuple(dict.fromkeys(s for ss in BIOMES.values() for s in ss))
 # SwiftShader renders the same pixels on every machine, so segments rendered separately join cleanly.
 LAUNCH_ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
@@ -52,7 +56,7 @@ def add_scene_args(ap):
     g.add_argument("--seed", type=int, default=1187, help="world seed (default: 1187)")
     g.add_argument("--duration", type=float, default=600, help="length of the scripted day in seconds (default: 600)")
     g.add_argument("--biome", choices=BIOMES, default=DEFAULT_BIOME, help=f"the place (default: {DEFAULT_BIOME})")
-    g.add_argument("--season", choices=SEASONS, help="the biome's season (default: its first); lake: summer, autumn or winter")
+    g.add_argument("--season", choices=SEASONS, help="the biome's season (default: the biome's own; " + "; ".join(f"{b}: {', '.join(s)}" for b, s in BIOMES.items()) + ")")
     g.add_argument("--winter", action="store_true", help="same as --season winter")
     g.add_argument("--plan", type=plan_arg, help="weather steps as JSON (default: the page's summer storm day)")
     g.add_argument("--tod-start", type=float, default=0.19, help="time of day at the first frame, 0..1 of a day "
@@ -70,7 +74,7 @@ def season(args):
     if args.winter and args.season not in (None, "winter"):
         sys.exit(f"--winter conflicts with --season {args.season}")
     seasons = BIOMES[args.biome]
-    s = args.season or ("winter" if args.winter else seasons[0])
+    s = args.season or ("winter" if args.winter else SEASON_DEFAULT[args.biome])
     if s not in seasons:
         sys.exit(f"the {args.biome} biome has no {s} season (it has {', '.join(seasons)})")
     return s
@@ -101,7 +105,6 @@ def video_call(args):
 async def open_scene(p, args, size=(320, 180)):
     """Launch Chromium, load the page in video mode as window.V. Returns (browser, page, errors).
     The frames' size is passed to V.frames(); the viewport only matches it for tidiness."""
-    build.write(build.build())  # renders always use the current src/ (atomic and only on change, so parallel runs are safe)
     br = await p.chromium.launch(args=LAUNCH_ARGS)
     pg = await br.new_page(viewport={"width": size[0], "height": size[1]})
     errors = []

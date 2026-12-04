@@ -1,0 +1,14 @@
+{
+  "default": "lake",
+  "biomes": {
+    "lake": {
+      "name": "Mountain lake",
+      "default": "summer",
+      "seasons": [
+        "summer",
+        "autumn",
+        "winter"
+      ]
+    }
+  }
+}

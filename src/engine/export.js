@@ -12,9 +12,9 @@ window.__video=(DUR=600,opts={})=>{
   const nameAt=f=>{let s='clear';for(const[a,n]of plan)if(f>=a)s=n;return s;};
   const extra=B.exportSetup?.(opts)||{}; // the biome's scripted events (lake: geese), merged into the result
   const A={tod:[],cov:[],rain:[],dark:[],wind:[],drift:[]},bolts=[],c={};
-  for(const key of WK)c[key]=WX[nameAt(0)][key]; // start settled in the plan's first state
+  for(const key of WK)c[key]=wxT(nameAt(0))[key]; // start settled in the plan's first state
   for(let i=0;i<N;i++){const t=i*STEP,f=t/DUR,nm=nameAt(f);
-    if(i>0)easeTo(c,WX[nm],STEP);
+    if(i>0)easeTo(c,wxT(nm),STEP);
     A.tod.push(T0+f*TS);A.cov.push(c.cov);A.rain.push(c.rain);A.dark.push(c.dark);
     A.wind.push(windAt(t,c.dark));
     A.drift.push(i?A.drift[i-1]+A.wind[i-1]*STEP:0);
