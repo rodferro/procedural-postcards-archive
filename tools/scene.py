@@ -33,7 +33,7 @@ def plan_arg(text):
     return plan
 
 
-def geese_arg(text):
+def times_arg(text):
     try:
         ts = [float(v) for v in text.split(",") if v.strip()]
         if ts and all(t >= 0 for t in ts):
@@ -62,8 +62,10 @@ def add_scene_args(ap):
     g.add_argument("--tod-start", type=float, default=0.19, help="time of day at the first frame, 0..1 of a day "
                    "(0.25 sunrise, 0.75 sunset; default: 0.19, about 04:34)")
     g.add_argument("--tod-span", type=float, default=1, help="fraction of a day the whole video covers (default: 1)")
-    g.add_argument("--geese", type=geese_arg, help="autumn: times in seconds when a V of geese starts crossing "
+    g.add_argument("--geese", type=times_arg, help="autumn: times in seconds when a V of geese starts crossing "
                    "(about 36 s each), comma-separated, e.g. 95,410 (default: none)")
+    g.add_argument("--gusts", type=times_arg, help="times in seconds when a strong gust starts (about 18 s each; "
+                   "a hanafubuki in the garden), comma-separated, e.g. 105,450 (default: none)")
     g.add_argument("--pan", type=float, default=0, help="shift the distant scenery, sun and moon left by this many "
                    "screen heights, to frame a different part of the world (default: 0)")
     g.add_argument("--world-aspect", type=float, default=0, help="width/height of the world the sun and moon cross "
@@ -95,6 +97,8 @@ def video_call(args):
         opts["todSpan"] = args.tod_span
     if args.geese:
         opts["geese"] = args.geese
+    if args.gusts:
+        opts["gusts"] = args.gusts
     if getattr(args, "pan", 0):
         opts["pan"] = args.pan
     if getattr(args, "world_aspect", 0):

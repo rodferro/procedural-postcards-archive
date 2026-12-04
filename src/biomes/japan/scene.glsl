@@ -4,7 +4,7 @@ vec4 bridge(vec2 p){
   float u=(p.x-BX)/BW,rh=.026*fsJ;
   if(abs(u)>1.04||p.y<BY||p.y>BY+BA+rh+.024*fsJ) return vec4(0.);
   float au=min(abs(u),1.),pu=abs(u);
-  float yd=BY+.012*fsJ+BA*pow(1.-au*au,.6); // top of the deck
+  float yd=BY+.018*fsJ+BA*pow(1.-au*au,.6); // top of the deck
   float th=.024*fsJ,ry=p.y-yd;
   vec3 red=vec3(.78,.20,.12),c=vec3(0.),e=vec3(0.);
   float lf=litF(u*lightSide>0.);
@@ -25,32 +25,45 @@ vec4 bridge(vec2 p){
   }
   return hit?vec4(c*L+e,1.):vec4(0.);
 }
-// the two banks the bridge lands on (left i=0, right i=1), p in screen space: islets walled with stacked stones
-// (ishigaki) from their waterline IY() up to a mossy top with azaleas, and a small pine on the right one
+// the two islets the bridge lands on (left i=0, right i=1), p in screen space: banks of rough boulders rising out of
+// the water at IY(), a few loose stones beyond, then moss and azalea mounds on top, and a small pine on the right one
 float IX(float i){return BX+(i<.5?-BW-.07*fsJ:BW+.09*fsJ);}
 float IR(float i){return (i<.5?.12:.14)*fsJ;}
-float IY(){return BY-.016*fsJ;}
+float IY(){return BY-.024*fsJ;}
 vec4 islet(vec2 p,float i){
-  float s=(p.x-IX(i))/IR(i);
-  if(abs(s)>=1.||p.y<IY()-.001) return vec4(0.);
-  float top=BY+.006*fsJ+.016*fsJ*pow(1.-s*s,.35)+.004*fsJ*(n1(p.x*90.+i*9.)-.5)+.012*fsJ*smoothstep(.45,.85,n1(p.x*45.+i*17.));
+  float s=(p.x-IX(i))/IR(i),as=abs(s);
+  if(as>=1.3||p.y<IY()-.001||p.y>BY+.1*fsJ) return vec4(0.);
+  float w=max(1.-s*s,0.),px=p.x*H;
+  // the rock line: a lumpy dome of boulders, and loose stones out in the water past the ends
+  float top=as<1.?IY()+fsJ*(.05*pow(w,.4)+.012*(n1(px/7.+i*31.)-.4)*pow(w,.2)):
+    IY()+.012*fsJ*smoothstep(.5,.8,n1(px/5.+i*7.))*(1.3-as)/.3;
+  // earth on top, thinning out toward the ends so the rocks show; azalea mounds bulge above it
+  float gk=smoothstep(.05,.35,w),mound=smoothstep(.5,.8,n1(p.x*45.+i*17.));
+  float gtop=top+gk*fsJ*(.004+.01*pow(w,.6)*(.5+n1(p.x*35.+i*5.))+.01*mound);
   vec3 c;bool hit=false;
-  if(p.y<top){
+  float hh=hash21(floor(p*H)+i);
+  if(p.y<gtop&&p.y>=top-.5/H&&gk>0.){
     hit=true;
-    float hh=hash21(floor(p*H)+i);
-    c=mix(vec3(.22,.36,.18),vec3(.30,.46,.22),step(.5,hh));                         // moss and grass
-    if(n2(p*vec2(70.,90.)+i*5.)>.6) c=mix(vec3(.72,.24,.42),vec3(.86,.36,.54),step(.5,hh)); // azaleas
-    float wt=BY+.004*fsJ+.008*fsJ*pow(1.-s*s,.35);
-    if(p.y<wt){ // stone wall: courses of irregular blocks with dark joints
-      float row=floor((p.y-IY())*H/3.),bx=(p.x*H+hash11(row+i*7.)*6.)/(4.+2.*hash11(row+3.));
-      float j=min(fract(bx),1.-fract(bx))*4.;
-      c=mix(vec3(.34,.34,.32),vec3(.48,.47,.43),hash21(vec2(floor(bx),row+i*11.)))*mix(.75,1.,litF(s*lightSide>0.));
-      if(j<.6||fract((p.y-IY())*H/3.)<.3) c*=.62;
+    c=mix(vec3(.22,.36,.18),vec3(.30,.46,.22),step(.5,hh));                          // moss and grass
+    if(mound>.3&&n2(p*vec2(70.,90.)+i*5.)>.45) c=mix(vec3(.72,.24,.42),vec3(.86,.36,.54),step(.5,hh)); // azaleas
+  }else if(p.y<top){
+    // boulders: cells of a jittered grid, each lit on its upper side, with dark cracks between them
+    hit=true;
+    vec2 cp=vec2(px/6.,p.y*H/4.5)+i*13.,ci=floor(cp),cc=vec2(0.);float d1=9.,d2=9.,ch=0.;
+    for(int j=-1;j<=1;j++)for(int k=-1;k<=1;k++){
+      vec2 g=ci+vec2(k,j),o=g+.15+.7*vec2(hash21(g),hash21(g+5.3));
+      float d=length(cp-o);
+      if(d<d1){d2=d1;d1=d;cc=o;ch=hash21(g+2.9);}else if(d<d2)d2=d;
     }
+    float lv=.5+.6*(cp.y-cc.y)+.4*lightSide*lightK*(cp.x-cc.x)+(ch-.5)*.4;
+    c=lv<.35?vec3(.24,.24,.23):lv<.7?vec3(.36,.36,.33):vec3(.50,.49,.45);
+    if(ch>.7) c=mix(c,vec3(.28,.36,.22),.45);                 // mossy stones
+    if(d2-d1<.12) c*=.55;                                      // cracks
+    if(p.y<IY()+1.5/H) c*=.7;                                  // wet at the waterline
   }
   // a small pine on the right islet
   if(i>.5){
-    vec2 t=p-vec2(IX(i)+.05*fsJ,top-.002);
+    vec2 t=p-vec2(IX(i)+.05*fsJ,gtop-.002);
     float ph=.06*fsJ,tt=t.y/ph;
     if(t.y>0.&&tt<1.){
       if(abs(t.x)<.002*fsJ+.0007&&tt<.4){c=vec3(.2,.14,.11);hit=true;}
@@ -110,8 +123,8 @@ vec4 cherry(vec2 q,float bx,float dir,vec2 v){
     vec2 cp=p/.075,ci=floor(cp),cc=vec2(0.);float d1=9.,d2=9.,ch=0.;
     for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
       vec2 g=ci+vec2(i,j),o=g+.1+.8*vec2(hash21(g+v*7.),hash21(g+v*7.+3.1));
-      float d=length((cp-o)*vec2(1.,1.25));
-      if(d<d1){d2=d1;d1=d;cc=o;ch=hash21(g+v*7.+9.);}else if(d<d2)d2=d;
+      float cs=hash21(g+v*7.+9.),d=length((cp-o)*vec2(1.,1.25))/(.7+.6*cs); // clumps of different sizes
+      if(d<d1){d2=d1;d1=d;cc=o;ch=cs;}else if(d<d2)d2=d;
     }
     float seam=d2-d1,dy=cp.y-cc.y; // seam is small between clumps
     if(bestK<.18&&seam<.25&&dy<.1) return vec4(0.);     // ragged outline
@@ -153,7 +166,7 @@ vec3 paperLantern(float x){
 }
 // light centers: the stone lantern's window and the bridge's end-post lanterns
 vec2 toroWin(){float s=fsJ*1.6;return vec2(RX,RY+.056*s);}
-vec2 bridgeLamp(float sd){return vec2(BX+sd*BW*.975,BY+.012*fsJ+BA*.09+.026*fsJ+.009*fsJ);}
+vec2 bridgeLamp(float sd){return vec2(BX+sd*BW*.975,BY+.018*fsJ+BA*.09+.026*fsJ+.009*fsJ);}
 
 vec3 biomeScene(vec2 q){
   dawnH=smoothstep(.20,.245,uTod)*(1.-smoothstep(.31,.40,uTod))*(1.-uRain)*(1.-smoothstep(.9,1.4,uWind));

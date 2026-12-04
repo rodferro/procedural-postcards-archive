@@ -18,7 +18,15 @@ vec3 world(vec2 q,bool refl){
   // pagoda on the left hill
   float px=pagX();
   vec2 pp=q-vec2(px,hillJ(px)-.008);
-  if(pp.y>0.&&pp.y<.22&&pagoda(pp)) c=mix(vec3(.15,.11,.14)*L,skyH,.26+uDark*.3);
+  if(pp.y>0.&&pp.y<.24){
+    float pm=pagoda(pp);
+    if(pm>0.){
+      vec3 pc=pm<1.5?vec3(.13,.11,.14):pm<2.5?vec3(.50,.20,.16)*mix(.7,1.,litF(pp.x*lightSide>0.)):pm<3.5?vec3(.80,.74,.62):
+        pm<4.5?vec3(.42,.40,.38):pm<5.5?vec3(.40,.33,.20):vec3(.12,.08,.07);
+      c=mix(pc*L,skyH,.26+uDark*.3);
+      if(pm>5.5) c+=LAMP*lampOn(4.5)*flick(4.5)*.9;             // the window lights with the torii lanterns
+    }
+  }
   // trees along the far bank, green and pink
   if(q.y<hy+.07&&q.y>hy-.003) for(int o=-1;o<=1;o++){
     float w=.024,ci=floor(q.x/w)+float(o);

@@ -10,13 +10,18 @@ window.__video=(DUR=600,opts={})=>{
   const rnd=prng(0x2545F491^Math.imul(seed,0x9E3779B1)); // lightning schedule, different for every seed
   const plan=opts.plan||[[0,'clear'],[.18,'cloudy'],[.27,'rain'],[.33,'storm'],[.39,'rain'],[.45,'cloudy'],[.5,'clear']];
   const nameAt=f=>{let s='clear';for(const[a,n]of plan)if(f>=a)s=n;return s;};
+  // planned gusts (opts.gusts, start times in seconds): the wind swells for ~2.5 s, holds ~7.5 s and dies down over ~8 s;
+  // in the garden that is a hanafubuki. No gusts leaves the wind exactly as before.
+  const GUSTS=opts.gusts||[];
+  const smooth=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};
+  const gustAt=t=>{let g=0;for(const s of GUSTS){const d=t-s;if(d>0&&d<18)g=Math.max(g,smooth(0,2.5,d)*(1-smooth(10,18,d)));}return 1.1*g;};
   const extra=B.exportSetup?.(opts)||{}; // the biome's scripted events (lake: geese), merged into the result
   const A={tod:[],cov:[],rain:[],dark:[],wind:[],drift:[]},bolts=[],c={};
   for(const key of WK)c[key]=wxT(nameAt(0))[key]; // start settled in the plan's first state
   for(let i=0;i<N;i++){const t=i*STEP,f=t/DUR,nm=nameAt(f);
     if(i>0)easeTo(c,wxT(nm),STEP);
     A.tod.push(T0+f*TS);A.cov.push(c.cov);A.rain.push(c.rain);A.dark.push(c.dark);
-    A.wind.push(windAt(t,c.dark));
+    A.wind.push(windAt(t,c.dark)+gustAt(t));
     A.drift.push(i?A.drift[i-1]+A.wind[i-1]*STEP:0);
     if(S.lightning&&nm==='storm'&&c.rain>.8&&rnd()<STEP*.12)bolts.push(t);}
   const at=(a,t)=>{const x=t/STEP,i=Math.min(N-2,Math.floor(x)),u=x-i;return a[i]*(1-u)+a[i+1]*u;};

@@ -19,7 +19,7 @@ float lampOn(float i){return uTod>.5?smoothstep(.742+i*.0032,.746+i*.0032,uTod):
 float flick(float i){return .84+.16*n1(cyc(2.3,289.)+i*13.7);} // a gentle flicker, different for each lantern
 float glow(vec2 q,vec2 c,float k){return exp(-length(q-c)*k);}
 
-float pagX(){return span*(aspect<1.?.2:.31);} // the pagoda's hill, world x
+float pagX(){return span*(aspect<1.?.33:.355);} // the pagoda's hill, world x
 float hillJ(float x){return hy+.022+.045*fbm1(x*3.+11.)+.07*exp(-pow((x-pagX())/.09,2.));} // far hills, world x
 // a generic volcanic massif (not any real peak): a lopsided main cone with a notched crater rim, steep on the left
 // and long on the right, a lower older summit on its left shoulder and a bump on the right flank
@@ -35,20 +35,36 @@ float cone(float x){
 }
 float shoreJ(float x){return .105+.015*fbm1(x*6.+2.);} // top of the near bank
 
-// five-tiered pagoda silhouette, p relative to the center of its base
-bool pagoda(vec2 p){
-  float tier=.034;
-  if(p.y<0.||abs(p.x)>.045) return false;
-  for(int i=0;i<5;i++){
-    float fi=float(i),ly=p.y-fi*tier;
-    if(ly<0.||ly>=tier) continue;
-    float bw=.015-.0018*fi,rw=.037-.0037*fi; // body and roof half widths
-    if(ly<tier*.56&&abs(p.x)<bw) return true;
-    float u=abs(p.x)/rw;
-    if(u<1.){float yc=tier*(.62-.1*u+.2*pow(u,6.)),th=tier*(.36-.16*u);if(abs(ly-yc)<th*.5) return true;} // eaves curl up
+// five-story pagoda, p relative to the center of its base. Returns 0 none, 1 roof, 2 wall, 3 trim under a roof,
+// 4 stone base, 5 spire, 6 window. Every story is a wall section under a roof with deep, upturned eaves, each
+// narrower and a little lower than the one below; a stone platform under it, a ringed spire (sorin) on top.
+const float PB=.008; // height of the stone platform
+float pagH(float i){return .031-.0018*i;}                  // story height
+float pagY(float i){return PB+.031*i-.0009*i*(i-1.);}       // story bottom (sum of the heights below)
+float pagoda(vec2 p){
+  float ax=abs(p.x);
+  if(p.y<0.||ax>.042||p.y>.24) return 0.;
+  if(p.y<PB) return ax<(p.y<PB*.5?.032:.027)?4.:0.;
+  float top=pagY(5.);
+  if(p.y<top){
+    float i=min(floor((p.y-PB)/.031),4.);
+    if(p.y<pagY(i)) i-=1.;                                 // stories shrink, so step back when below this one
+    float h=pagH(i),ly=p.y-pagY(i);
+    float bw=.0155-.0019*i,rw=.036-.0036*i,u=ax/rw;          // wall and eave half widths
+    // roof: concave slope from the next wall out to the eave, whose underside curls up into a tip at the corners
+    float yb=h*(.52+.34*pow(max(u-.72,0.)/.3,2.)),yt=max(h*(.64+.36*pow(max(1.-u,0.),1.7)),h*(.6+.3*smoothstep(.8,1.,u)));
+    if(u<1.06&&ly>=yb&&ly<=yt) return 1.;
+    if(u<1.&&ly>=yb-1.1/H&&ly<yb) return 3.;              // light trim along the eave
+    if(ax<bw&&ly<yb){
+      if(i==1.&&ax<.0035&&ly>h*.12&&ly<h*.4) return 6.;    // one window
+      return 2.;
+    }
+    return 0.;
   }
-  float ys=p.y-5.*tier; // the spire, with its rings
-  return ys>=0.&&ys<.045&&(abs(p.x)<.0018||(ys>.006&&ys<.036&&abs(p.x)<.004&&fract(ys*H*.5)<.5));
+  float ys=p.y-top; // spire: a mast with nine rings and a jewel
+  if(ys<.004) return ax<.006?1.:0.;
+  if(ys<.062) return ax<.0012+.4/H||(ys>.008&&ys<.05&&ax<.0034&&fract((ys-.008)/.0047)<.4)?5.:0.;
+  return length(vec2(ax,ys-.065))<.0032?5.:0.;
 }
 // torii, p relative to the center of its base, s its height scale; returns 0 none, 1 vermilion, 2 black
 float torii(vec2 p,float s){
