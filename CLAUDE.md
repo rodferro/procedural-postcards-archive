@@ -1,6 +1,6 @@
 # Procedural Postcards
 
-Ambient pixel-art landscapes generated entirely by code: no image assets, no audio samples, no AI. Each scene is a biome (a place with its own seasons) running on a shared engine; the biomes are a mountain lake (summer, autumn, winter) and a Japanese garden (spring). Videos rendered from it are published on the YouTube channel **Worlds Made of Math** (@WorldsMadeOfMath) as the "Procedural Postcards" series.
+Ambient pixel-art landscapes generated entirely by code: no image assets, no audio samples, no AI. Each scene is a biome (a place with its own seasons) running on a shared engine; the biomes are a mountain lake (summer, autumn, winter) and a Japanese garden (spring). Videos rendered from it are published on the YouTube channel **Seedscapes** (@seedscapes) as the "Procedural Postcards" series.
 
 ## Layout
 
