@@ -1,3 +1,27 @@
+// experimental palette mapping (uPalette 1-2): sRGB to OKLab
+vec3 toLab(vec3 c){
+  c=mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));
+  vec3 lms=vec3(dot(c,vec3(.4122214708,.5363325363,.0514459929)),dot(c,vec3(.2119034982,.6806995451,.1073969566)),
+    dot(c,vec3(.0883024619,.2817188376,.6299787005)));
+  lms=pow(max(lms,0.),vec3(1./3.));
+  return vec3(dot(lms,vec3(.2104542553,.7936177850,-.0040720468)),dot(lms,vec3(1.9779984951,-2.4285922050,.4505937099)),
+    dot(lms,vec3(.0259040371,.7827717662,-.8086757660)));
+}
+// the two nearest palette colors; dithered, the Bayer threshold d picks between them by where the color falls on the
+// segment joining them, so dither patterns only ever use palette colors
+vec3 palMap(vec3 c,float d,bool dith){
+  vec3 p=toLab(c);
+  float d1=1e9,d2=1e9;int i1=0,i2=0;
+  for(int i=0;i<32;i++){
+    if(float(i)>=uPalN)break;
+    vec3 e=uPalLab[i]-p;float dd=dot(e,e);
+    if(dd<d1){d2=d1;i2=i1;d1=dd;i1=i;}else if(dd<d2){d2=dd;i2=i;}
+  }
+  if(!dith)return uPalRGB[i1];
+  vec3 a=uPalLab[i1],e=uPalLab[i2]-a;
+  return clamp(dot(p-a,e)/max(dot(e,e),1e-8),0.,1.)>d?uPalRGB[i2]:uPalRGB[i1];
+}
+
 void main(){
   H=uRes.y; aspect=uRes.x/uRes.y;
   SO=floor(fract(vec2(uSeed*.1234,uSeed*.5678))*40.)+.5;
@@ -38,7 +62,9 @@ void main(){
   ivec2 ip=ivec2(mod(gl_FragCoord.xy,4.));
   float d=(B[ip.x+ip.y*4]+.5)/16.;
   col=pow(clamp(col,0.,1.),vec3(1./1.1));
-  float lv=13.;
-  col=floor(col*lv+d)/lv;
+  if(uPalette<.5){
+    float lv=13.;
+    col=floor(col*lv+d)/lv;
+  }else if(uPalette<2.5)col=palMap(col,d,uPalette<1.5);
   outColor=vec4(col,1.);
 }

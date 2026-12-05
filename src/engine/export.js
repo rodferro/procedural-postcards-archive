@@ -15,6 +15,7 @@ window.__video=(DUR=600,opts={})=>{
   const GUSTS=opts.gusts||[];
   const smooth=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};
   const gustAt=t=>{let g=0;for(const s of GUSTS){const d=t-s;if(d>0&&d<18)g=Math.max(g,smooth(0,2.5,d)*(1-smooth(10,18,d)));}return 1.1*g;};
+  if(opts.palette)setPalette(opts.palette); // experimental, see palette.js
   const extra=B.exportSetup?.(opts)||{}; // the biome's scripted events (lake: geese), merged into the result
   const A={tod:[],cov:[],rain:[],dark:[],wind:[],drift:[]},bolts=[],c={};
   for(const key of WK)c[key]=wxT(nameAt(0))[key]; // start settled in the plan's first state
@@ -37,11 +38,13 @@ window.__video=(DUR=600,opts={})=>{
     B.setUniforms(t);
     gl.uniform1f(U.uSeason,S.id);gl.uniform1f(U.uDrift,at(A.drift,t)%DP);gl.uniform1fv(U.uCO,cloudOff(at(A.drift,t)));
     gl.uniform1f(U.uCov,at(A.cov,t));gl.uniform1f(U.uRain,at(A.rain,t));gl.uniform1f(U.uDark,at(A.dark,t));gl.uniform1f(U.uFlash,flashAt(t));
+    palUniforms(at(A.tod,t)%1);
     gl.drawArrays(gl.TRIANGLES,0,3);
   }
   return {
     bolts,A,...extra,
     still(t,w,h){render(t,w,h);},
+    palette:setPalette,
     frames(a,b,fps,w,h){
       const n=w*h;if(!px||px.length!==n*4){px=new Uint8Array(n*4);}
       const out=new Uint8Array(n*3*(b-a));let o=0;

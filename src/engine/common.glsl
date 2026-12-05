@@ -7,6 +7,11 @@ uniform float uCO[10]; // cloud drift offset per layer and fbm octave, already w
 // uSpan is the width of the world the sun and moon cross (0 = this frame's width). A portrait Short uses the 16:9
 // episode's world (uSpan 16/9) and pans to the peak, so sky, sun and light match the episode.
 uniform float uPan, uSpan;
+// Experimental curated palette (0 on the live page and in exports unless asked for): uPalette 0 is the per-channel
+// quantize, 1 dithers between the two nearest of the uPalN palette colors, 2 takes the nearest, 3 is unquantized
+// (for extracting palettes). The palette comes in OKLab (matching) and sRGB (output).
+uniform float uPalette, uPalN;
+uniform vec3 uPalLab[32], uPalRGB[32];
 out vec4 outColor;
 
 float H, hy, aspect, span, dayAmt, twi, night;

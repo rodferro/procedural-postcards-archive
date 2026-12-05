@@ -9,7 +9,7 @@ const vs=`#version 300 es
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
 const U={}; // uniform locations: the engine's and the current biome's
 let prog=null;
-const ENGINE_UNIFORMS=['uRes','uTime','uTod','uSeed','uWind','uMoon','uCov','uRain','uDark','uFlash','uSeason','uDrift','uCO','uPan','uSpan'];
+const ENGINE_UNIFORMS=['uRes','uTime','uTod','uSeed','uWind','uMoon','uCov','uRain','uDark','uFlash','uSeason','uDrift','uCO','uPan','uSpan','uPalette','uPalN','uPalLab','uPalRGB'];
 // Builds the program for the current biome B. Runs again when the biome changes and after a lost context is
 // restored (mobile browsers drop it under memory pressure). The fragment shader is the engine prelude (noise, sky,
 // precipitation), then the biome's GLSL, then the engine's main().

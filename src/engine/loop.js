@@ -30,6 +30,7 @@ function frame(now){
   B.setUniforms(t);
   gl.uniform1f(U.uSeason,S.id);gl.uniform1f(U.uDrift,reduce?0:drift%DP);gl.uniform1fv(U.uCO,cloudOff(reduce?0:drift));
   gl.uniform1f(U.uCov,cur.cov);gl.uniform1f(U.uRain,cur.rain);gl.uniform1f(U.uDark,cur.dark);gl.uniform1f(U.uFlash,Math.min(1,flash));
+  palUniforms(tod);
   gl.drawArrays(gl.TRIANGLES,0,3);
   }
 }
