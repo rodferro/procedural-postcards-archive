@@ -25,7 +25,7 @@ vec3 world(vec2 q,bool refl){
         pm<4.5?vec3(.42,.40,.38):pm<5.5?vec3(.27,.21,.13):pm<6.5?vec3(.12,.08,.07):vec3(.06,.05,.06);
       c=mix(pc*L,skyH,.26+uDark*.3);
       if(pm>5.5&&pm<6.5) c+=LAMP*lampOn(4.5)*flick(4.5)*.9;             // the window lights with the torii lanterns
-      if(rimK>0.&&!refl&&pagoda(pp+rimD(q))==0.) c=rimLit(c,.75);           // lit edge
+      if(rimK>0.&&!refl&&pagoda(pp+rimD(q))==0.) c=rimLit(c,1.4);           // lit edge
     }
   }
   // trees along the far bank, green and pink

@@ -305,10 +305,10 @@ vec3 biomeScene(vec2 q){
   // trunk coverage, which blocks the lighting pass's shafts
   vec4 ct=cherry(q,aspect*.06-off,1.,vec2(0.));col=mix(col,ct.rgb,ct.a);
   float canA=ct.a;
-  if(rimK>0.&&ct.a>0.&&cK<.35&&cherry(q+rimD(vec2(q.x+uPan,q.y)),aspect*.06-off,1.,vec2(0.)).a==0.) col=rimLit(col,.9);
+  if(rimK>0.&&ct.a>0.&&cK<.35&&cherry(q+rimD(vec2(q.x+uPan,q.y)),aspect*.06-off,1.,vec2(0.)).a==0.) col=rimLit(col,1.5);
   ct=cherry(q,aspect*.95+off,-1.,vec2(.03,-.04));col=mix(col,ct.rgb,ct.a);
   canA=max(canA,ct.a);
-  if(rimK>0.&&ct.a>0.&&cK<.35&&cherry(q+rimD(vec2(q.x+uPan,q.y)),aspect*.95+off,-1.,vec2(.03,-.04)).a==0.) col=rimLit(col,.9);
+  if(rimK>0.&&ct.a>0.&&cK<.35&&cherry(q+rimD(vec2(q.x+uPan,q.y)),aspect*.95+off,-1.,vec2(.03,-.04)).a==0.) col=rimLit(col,1.5);
   if(uRain>0.) col=showers(q,col);
   // falling petals everywhere; gusts (hanafubuki) send clouds of them across; fewer in rain
   float gst=smoothstep(.6,1.3,uWind);
@@ -328,5 +328,5 @@ vec3 biomeScene(vec2 q){
     }
   }
   // the lighting pass: shafts only where the canopies don't cover, thicker in the dawn haze; motes rarer than the lake's
-  return lightPass(q,col,1.-.85*canA,dawnH*my,.35);
+  return lightPass(q,col,1.-.85*canA,dawnH*my,.35,vec4(8.,.42,.9,.25));
 }
