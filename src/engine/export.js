@@ -15,7 +15,7 @@ window.__video=(DUR=600,opts={})=>{
   const GUSTS=opts.gusts||[];
   const smooth=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};
   const gustAt=t=>{let g=0;for(const s of GUSTS){const d=t-s;if(d>0&&d<18)g=Math.max(g,smooth(0,2.5,d)*(1-smooth(10,18,d)));}return 1.1*g;};
-  lightOn=opts.lighting?1:0; // the lighting pass
+  lightOn=opts.lighting===false?0:1; // the lighting pass, on unless lighting is false
   const extra=B.exportSetup?.(opts)||{}; // the biome's scripted events (lake: geese), merged into the result
   const A={tod:[],cov:[],rain:[],dark:[],wind:[],drift:[]},bolts=[],c={};
   for(const key of WK)c[key]=wxT(nameAt(0))[key]; // start settled in the plan's first state

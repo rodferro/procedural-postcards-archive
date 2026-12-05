@@ -1173,7 +1173,7 @@ const $=id=>document.getElementById(id);
 const prng=s=>()=>{s=s+0x6D2B79F5|0;let x=Math.imul(s^s>>>15,1|s);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296;};
 const ui=$('ui'),todIn=$('tod'),todOut=$('todOut'),lenIn=$('len'),lenOut=$('lenOut'),liveBtn=$('liveBtn');
 let seed, tod=.70, dayCount=12, live=false;
-let lightOn=0; // lighting pass (uLight), off by default: window.__lighting(true), opts.lighting in exports
+let lightOn=1; // lighting pass (uLight), on by default: window.__lighting(false), opts.lighting false in exports
 // reduced motion: time stays frozen unless the user scrubs it (or picks Real clock), no lightning, steady wind
 let reduce=false;{const mq=matchMedia('(prefers-reduced-motion: reduce)');reduce=mq.matches;mq.addEventListener?.('change',e=>{reduce=e.matches;});}
 const pad=n=>String(n).padStart(2,'0');
@@ -1834,7 +1834,7 @@ window.__video=(DUR=600,opts={})=>{
   const GUSTS=opts.gusts||[];
   const smooth=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};
   const gustAt=t=>{let g=0;for(const s of GUSTS){const d=t-s;if(d>0&&d<18)g=Math.max(g,smooth(0,2.5,d)*(1-smooth(10,18,d)));}return 1.1*g;};
-  lightOn=opts.lighting?1:0; // the lighting pass
+  lightOn=opts.lighting===false?0:1; // the lighting pass, on unless lighting is false
   const extra=B.exportSetup?.(opts)||{}; // the biome's scripted events (lake: geese), merged into the result
   const A={tod:[],cov:[],rain:[],dark:[],wind:[],drift:[]},bolts=[],c={};
   for(const key of WK)c[key]=wxT(nameAt(0))[key]; // start settled in the plan's first state
