@@ -74,6 +74,7 @@ uniform float uCO[10]; // cloud drift offset per layer and fbm octave, already w
 // uSpan is the width of the world the sun and moon cross (0 = this frame's width). A portrait Short uses the 16:9
 // episode's world (uSpan 16/9) and pans to the peak, so sky, sun and light match the episode.
 uniform float uPan, uSpan;
+uniform float uLight; // lighting pass (rim light, god rays, motes, deeper low-sun shadows): 1 on, 0 off (default)
 out vec4 outColor;
 
 float H, hy, aspect, span, dayAmt, twi, night;
@@ -237,6 +238,60 @@ bool tumble(vec2 q,int k,float gst,float dens,vec2 sz,out float h,out float hc,o
   if(abs(dot(d,r))<(fk<1.5?.9:1.5)*sz.x&&abs(dot(d,vec2(-r.y,r.x)))<.55*sz.y){hc=hash21(ci+fk*7.+2.);return true;}
   return false;
 }
+// ---- lighting pass (uLight 1; with 0 nothing here changes a pixel): rim light on silhouettes, slightly deeper shadows
+// at low sun, god rays and dust motes. lightSetup() runs from main(); biomes add rims where they draw silhouettes
+// (rimD) and finish biomeScene() with lightPass(). Everything keys off LS, which is 0 with the sun high, below the
+// horizon, in overcast or rain, so phones skip all of it most of the day.
+float LS;    // low-sun strength: peaks in the morning and at golden hour, 0 with the light off
+float rimK;  // > 0 when there is rim light to draw (sun, or a faint moon at night)
+vec3 rimC;   // rim light added to dark surfaces, strength included
+vec3 rimHi; float rimM,rimT; // bright surfaces (blossoms, snow) can't get brighter: from brightness rimT up they are
+                        // tinted toward rimHi, by up to rimM
+vec2 rimSrc; // where the rim light comes from, world coordinates (like sunP)
+void lightSetup(){
+  LS=0.;rimK=0.;
+  if(uLight<.5) return;
+  float clr=(1.-smoothstep(.45,.9,uCov))*(1.-uRain);
+  LS=smoothstep(-.04,.05,sunUp)*(1.-smoothstep(.4,.85,sunUp))*clr;
+  // the moon (full at uMoon 0 or 1): a faint cool rim on clear nights
+  float ML=smoothstep(0.,.15,moonUp)*night*(1.-smoothstep(.3,.7,uCov))*(1.-uRain)*(.3+.7*abs(uMoon-.5)*2.);
+  if(LS>.001){vec3 w=mix(vec3(1.,.62,.32),vec3(1.,.86,.62),smoothstep(.1,.45,sunUp));
+    rimC=w*LS*.42;rimHi=mix(w,vec3(1.),.45);rimM=.6*LS;rimT=.4;rimSrc=sunP;rimK=LS;}
+  else if(ML>.001){rimC=vec3(.45,.55,.8)*ML*.22;rimHi=vec3(.66,.72,.92);rimM=.4*ML;rimT=.12;rimSrc=moonP;rimK=ML;}
+}
+// one canvas pixel from world position w toward the rim light: a silhouette pixel whose neighbor there lies outside
+// the shape is on its lit edge
+vec2 rimD(vec2 w){return normalize(rimSrc-w+vec2(1e-5,0.))/H;}
+// a lit edge pixel of color c, k its strength: light added to dark surfaces, a tint toward rimHi on bright ones
+vec3 rimLit(vec3 c,float k){return mix(c+rimC*k,rimHi,rimM*k*smoothstep(rimT,rimT+.45,dot(c,vec3(.3,.59,.11))));}
+// the end of biomeScene(): occ (0..1) how much shaft light reaches q past the biome's own occluders, med (0..1) how
+// much mist or haze there is at q (the shafts show more in it), motes (0..1) the dust-mote density
+vec3 lightPass(vec2 q,vec3 col,float occ,float med,float motes){
+  if(LS<=.001) return col;
+  // deeper shadows: the darker half of the tones, a little, so the low light shapes the scene
+  float lum=dot(col,vec3(.3,.59,.11));
+  col*=1.-.22*LS*(1.-smoothstep(.08,.5,lum));
+  // god rays: beams around the sun from a noise pattern on the circle (so no seam), drifting slowly, each shimmering
+  vec2 d=vec2(q.x+uPan,q.y)-sunP;float r=length(d);
+  vec2 dir=d/max(r,1e-4);
+  float sh=smoothstep(.45,.85,n2(dir*8.+vec2(cyc(.004,289.),0.)));
+  if(sh<=0.) return col;
+  sh*=.7+.3*n2(dir*17.+vec2(7.,cyc(.05,289.)));
+  // strongest falling into the scene; beams rising into open sky stay faint
+  float s=sh*exp(-r*1.2)*smoothstep(.04,.25,r)*mix(1.,.35,smoothstep(0.,.25,dir.y))*LS*occ*(1.+med);
+  vec3 rc=mix(vec3(1.,.66,.36),vec3(1.,.9,.7),smoothstep(.1,.45,sunUp));
+  col+=rc*s*.24*(1.-.5*col); // (under a quantize level, ~.077, a beam vanishes)
+  // dust motes or pollen: rare single-pixel specks drifting slowly through the beams, sparkling
+  if(motes>0.&&s>.03){
+    vec2 mp=q*vec2(42.,48.)+vec2(dcyc(.5,289.)+.3*sin(cyc(.21,TAU)+q.y*9.),cyc(.12,289.));
+    vec2 ci=mod(floor(mp),289.);float h=hash21(ci+71.);
+    if(h<.07*motes){
+      vec2 o=(fract(mp)-.5-.6*(vec2(hash21(ci+3.),hash21(ci+9.))-.5))*H/vec2(42.,48.);
+      if(max(abs(o.x),abs(o.y))<.5) col+=rc*(.4+.6*pow(.5+.5*sin(cyc(1.7,TAU)+h*300.),3.))*min(1.,s*5.)*.55;
+    }
+  }
+  return col;
+}
 </script>
 <script id="glsl-lake" type="x-shader/x-fragment">// Mountain lake biome. Seasons: uSeason 0 summer, 1 autumn, 2 winter.
 // autumn geese: (progress 0..1 across the screen, height above the horizon, direction +1 = to the right, birds; 0 = none)
@@ -315,6 +370,7 @@ vec3 world(vec2 q,bool refl){
           tc=mix(vec3(.52,.38,.10),vec3(.80,.62,.18),lf);
         }
         c=mix(tc*L,skyH,fr<.5?.2:.08);
+        if(rimK>0.&&!refl&&pine(q+rimD(q),vec2(cx,hy-.002),th,th*.32,ci+fr*99.,.0025)==0.) c=rimLit(c,fr<.5?.3:.4); // lit edge (faint: these trees are only a few pixels wide)
       }
     }
   }
@@ -353,6 +409,12 @@ vec3 world(vec2 q,bool refl){
     }
   }
   return c;
+}
+// the cabin's outline (walls, roof, chimney), for its rim light; lx, ly from the middle of its base
+bool cabinIn(float lx,float ly,float w,float wh,float rh,float ov){
+  if(ly>=0.&&ly<wh&&abs(lx)<w*.5) return true;
+  if(ly>=wh&&ly<wh+rh&&abs(lx)<(w*.5+ov)*(1.-(ly-wh)/rh)) return true;
+  return lx>w*.18&&lx<w*.31&&ly>wh+rh*.25&&ly<wh+rh*1.2;
 }
 // the whole frame: the world above the waterline (world()), the lake mirroring it, then the foreground (shore,
 // cabin, smoke, framing pines, precipitation, leaves, fireflies)
@@ -397,9 +459,11 @@ vec3 biomeScene(vec2 q){
   }
   // autumn dawn mist: a low band over the lake and the far shore's tree line, thickest around sunrise and gone
   // by late morning; rain and strong wind clear it. Drawn after the water so it isn't reflected.
+  float med=0.; // mist for the lighting pass's shafts
   if(AUT){
     float mist=smoothstep(.20,.245,uTod)*(1.-smoothstep(.31,.42,uTod))*(1.-uRain)*(1.-smoothstep(.9,1.4,uWind));
     float my=q.y<hy?exp(-pow((hy-q.y)/.11,2.)):exp(-pow((q.y-hy-.004)/.035,2.));
+    med=mist*my;
     if(mist*my>.01){
       float wx=q.x+uPan;
       float wn=.6*n2(vec2(wx*5.+dcyc(.02,289.),q.y*28.))+.4*n2(vec2(wx*13.+dcyc(.05,289.)+3.,q.y*55.));
@@ -461,6 +525,7 @@ vec3 biomeScene(vec2 q){
         if(abs(wn.x)<.6/H||abs(wn.y)<.6/H) col=vec3(.22,.13,.08)*L;
       }
     }
+    if(rimK>0.&&cabinIn(lx,ly,w,wh,rh,ov)){vec2 rd=rimD(vec2(q.x+uPan,q.y));if(!cabinIn(lx+rd.x,ly+rd.y,w,wh,rh,ov)) col=rimLit(col,1.);}
     // smoke puffs rising from the chimney, carried by the wind
     vec2 ct=vec2(cabX+w*.245,baseY+wh+rh*1.2);
     vec3 smk=mix(vec3(.5,.52,.62),vec3(.8,.82,.87),dayAmt);
@@ -485,6 +550,7 @@ vec3 biomeScene(vec2 q){
       vec3 tc=mix(vec3(.035,.07,.06),vec3(.09,.17,.12),lf);
       if(WIN){float ft=fract((q.y-b.y-.02)/p.y*4.+.15);if(ft<.3&&hash21(floor(q*H)+p.w)>.18)tc=mix(vec3(.62,.68,.82),vec3(.88,.92,1.),lf);}
       col=tc*mix(L,vec3(1.),.3);
+      if(rimK>0.&&pine(q+rimD(vec2(q.x+uPan,q.y)),b+vec2(0.,.02),p.y,p.z,p.w+50.,.008)==0.) col=rimLit(col,1.);
     }
   }
 
@@ -520,7 +586,7 @@ vec3 biomeScene(vec2 q){
       else if(d<2.2) col+=vec3(.4,.38,.1)*blink*night*.35;
     }
   }
-  return col;
+  return lightPass(q,col,1.,med,1.);
 }
 </script>
 <script id="glsl-japan" type="x-shader/x-fragment">// Japanese garden biome. Seasons: uSeason 0 spring.
@@ -535,6 +601,7 @@ float BX, BW, BA, BY; // bridge: center x, half span, arch height, waterline (sc
 float RX, RY;       // stone lantern: x and the waterline of its rock
 float SEGW, YTOP;   // paper lantern string: span between posts, height of the post tops
 float yoz;          // yozakura: how much the lit lanterns warm the blossoms at night
+float cK;           // set by cherry(): how far inside the canopy outline the last hit was (-1 for trunk and branches)
 
 // ---- lanterns: lit one by one from just before sunset, in the order of their numbers i, and put out one by one
 // after dawn. Numbers: 0 the stone lantern, 1-2 the bridge's end-post lanterns, 3-4 those by the torii, 5 on the
@@ -644,6 +711,7 @@ vec3 world(vec2 q,bool refl){
         pm<4.5?vec3(.42,.40,.38):pm<5.5?vec3(.27,.21,.13):pm<6.5?vec3(.12,.08,.07):vec3(.06,.05,.06);
       c=mix(pc*L,skyH,.26+uDark*.3);
       if(pm>5.5&&pm<6.5) c+=LAMP*lampOn(4.5)*flick(4.5)*.9;             // the window lights with the torii lanterns
+      if(rimK>0.&&!refl&&pagoda(pp+rimD(q))==0.) c=rimLit(c,.75);           // lit edge
     }
   }
   // trees along the far bank, green and pink
@@ -662,7 +730,10 @@ vec3 world(vec2 q,bool refl){
   // torii on the far bank, flanked by two small stone lanterns
   float tx=span*(aspect<1.?.78:.64);
   float tk=torii(q-vec2(tx,hy-.002),.95);
-  if(tk>0.) c=mix((tk>1.5?vec3(.09,.08,.08):vec3(.80,.23,.13))*L,skyH,.12);
+  if(tk>0.){
+    c=mix((tk>1.5?vec3(.09,.08,.08):vec3(.80,.23,.13))*L,skyH,.12);
+    if(rimK>0.&&!refl&&torii(q+rimD(q)-vec2(tx,hy-.002),.95)==0.) c=rimLit(c,.85);
+  }
   for(int i=0;i<2;i++){
     vec2 lp=q-vec2(tx+(float(i)*2.-1.)*.05,hy-.002);
     if(abs(lp.x)<.0016&&lp.y>0.&&lp.y<.016) c=mix(vec3(.45,.44,.42)*L,skyH,.2);
@@ -812,6 +883,7 @@ vec4 cherry(vec2 q,float bx,float dir,vec2 v){
     if(seam<.12&&dy<-.15) lv-=.22;                      // shadow under each clump
     vec3 bc=lv<.28?vec3(.66,.42,.54):lv<.5?vec3(.84,.60,.71):lv<.72?vec3(.95,.78,.85):vec3(1.,.92,.94);
     // yozakura: at night the lit lanterns below wash the blossoms warm pink, most on the lower branches
+    cK=bestK;
     return vec4(bc*mix(L,vec3(1.),.08)+bc*vec3(1.,.55,.5)*yoz*(1.-smoothstep(.45,1.05,q.y)),1.);
   }
   // trunk and branches: tapered capsules, scaled from the ground (taller in portrait, to reach the canopy)
@@ -827,6 +899,7 @@ vec4 cherry(vec2 q,float bx,float dir,vec2 v){
       float side=dd.x*dir*lightSide; // bark: darker on the shadow side, with rough rings
       vec3 tc=mix(vec3(.13,.09,.09),vec3(.27,.19,.17),litF(side>0.));
       if(hash21(vec2(floor(q.y*H*.5),float(i)))<.25) tc*=.8;
+      cK=-1.;
       return vec4(tc*L,1.);
     }
   }
@@ -976,8 +1049,14 @@ vec3 biomeScene(vec2 q){
   if(pon>0.&&q.y<ytop+.08) col+=LAMP*pon*glow(q,pl.xy,38.)*.4; // halo
   // the framing cherry trees
   float off=.07*(1.-fyJ()); // in portrait the trunks stand partly outside the frame
+  // rim light: only near the outline (cK small) is the neighbor toward the light worth testing. canA: canopy and
+  // trunk coverage, which blocks the lighting pass's shafts
   vec4 ct=cherry(q,aspect*.06-off,1.,vec2(0.));col=mix(col,ct.rgb,ct.a);
+  float canA=ct.a;
+  if(rimK>0.&&ct.a>0.&&cK<.35&&cherry(q+rimD(vec2(q.x+uPan,q.y)),aspect*.06-off,1.,vec2(0.)).a==0.) col=rimLit(col,.9);
   ct=cherry(q,aspect*.95+off,-1.,vec2(.03,-.04));col=mix(col,ct.rgb,ct.a);
+  canA=max(canA,ct.a);
+  if(rimK>0.&&ct.a>0.&&cK<.35&&cherry(q+rimD(vec2(q.x+uPan,q.y)),aspect*.95+off,-1.,vec2(.03,-.04)).a==0.) col=rimLit(col,.9);
   if(uRain>0.) col=showers(q,col);
   // falling petals everywhere; gusts (hanafubuki) send clouds of them across; fewer in rain
   float gst=smoothstep(.6,1.3,uWind);
@@ -996,7 +1075,8 @@ vec3 biomeScene(vec2 q){
       col=mix(col,max(pc*max(L,vec3(.22))*mix(.6,1.,dayAmt),pc*plit),.95);
     }
   }
-  return col;
+  // the lighting pass: shafts only where the canopies don't cover, thicker in the dawn haze; motes rarer than the lake's
+  return lightPass(q,col,1.-.85*canA,dawnH*my,.35);
 }
 </script>
 <script id="glsl-main" type="x-shader/x-fragment">void main(){
@@ -1032,6 +1112,7 @@ vec3 biomeScene(vec2 q){
   L*=1.-uDark*.4;
   skyZ+=uFlash*vec3(.5,.55,.7);skyH+=uFlash*vec3(.6,.65,.8);L+=uFlash*.6;
 
+  lightSetup(); // the lighting pass's per-frame values (all 0 with uLight off)
   vec3 col=biomeScene(q);
 
   // pixel-art palette: per-channel quantize with ordered dither
@@ -1058,7 +1139,7 @@ const vs=`#version 300 es
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
 const U={}; // uniform locations: the engine's and the current biome's
 let prog=null;
-const ENGINE_UNIFORMS=['uRes','uTime','uTod','uSeed','uWind','uMoon','uCov','uRain','uDark','uFlash','uSeason','uDrift','uCO','uPan','uSpan'];
+const ENGINE_UNIFORMS=['uRes','uTime','uTod','uSeed','uWind','uMoon','uCov','uRain','uDark','uFlash','uSeason','uDrift','uCO','uPan','uSpan','uLight'];
 // Builds the program for the current biome B. Runs again when the biome changes and after a lost context is
 // restored (mobile browsers drop it under memory pressure). The fragment shader is the engine prelude (noise, sky,
 // precipitation), then the biome's GLSL, then the engine's main().
@@ -1088,6 +1169,7 @@ const $=id=>document.getElementById(id);
 const prng=s=>()=>{s=s+0x6D2B79F5|0;let x=Math.imul(s^s>>>15,1|s);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296;};
 const ui=$('ui'),todIn=$('tod'),todOut=$('todOut'),lenIn=$('len'),lenOut=$('lenOut'),liveBtn=$('liveBtn');
 let seed, tod=.70, dayCount=12, live=false;
+let lightOn=0; // lighting pass (uLight), off by default: window.__lighting(true), opts.lighting in exports
 // reduced motion: time stays frozen unless the user scrubs it (or picks Real clock), no lightning, steady wind
 let reduce=false;{const mq=matchMedia('(prefers-reduced-motion: reduce)');reduce=mq.matches;mq.addEventListener?.('change',e=>{reduce=e.matches;});}
 const pad=n=>String(n).padStart(2,'0');
@@ -1724,12 +1806,13 @@ function frame(now){
   gl.uniform1f(U.uMoon,((dayCount%29.5)/29.5+.5)%1);
   B.setUniforms(t);
   gl.uniform1f(U.uSeason,S.id);gl.uniform1f(U.uDrift,reduce?0:drift%DP);gl.uniform1fv(U.uCO,cloudOff(reduce?0:drift));
-  gl.uniform1f(U.uCov,cur.cov);gl.uniform1f(U.uRain,cur.rain);gl.uniform1f(U.uDark,cur.dark);gl.uniform1f(U.uFlash,Math.min(1,flash));
+  gl.uniform1f(U.uCov,cur.cov);gl.uniform1f(U.uRain,cur.rain);gl.uniform1f(U.uDark,cur.dark);gl.uniform1f(U.uFlash,Math.min(1,flash));gl.uniform1f(U.uLight,lightOn);
   gl.drawArrays(gl.TRIANGLES,0,3);
   }
 }
 requestAnimationFrame(frame);
 window.__setTod=v=>{tod=v;};
+window.__lighting=(on=true)=>{lightOn=on?1:0;};
 // ---------- deterministic video export: one scripted day ----------
 // One-way: stops the live loop and, once audio() runs, replaces the live audio graph. Reload to get the page back.
 window.__video=(DUR=600,opts={})=>{
@@ -1747,6 +1830,7 @@ window.__video=(DUR=600,opts={})=>{
   const GUSTS=opts.gusts||[];
   const smooth=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};
   const gustAt=t=>{let g=0;for(const s of GUSTS){const d=t-s;if(d>0&&d<18)g=Math.max(g,smooth(0,2.5,d)*(1-smooth(10,18,d)));}return 1.1*g;};
+  lightOn=opts.lighting?1:0; // the lighting pass
   const extra=B.exportSetup?.(opts)||{}; // the biome's scripted events (lake: geese), merged into the result
   const A={tod:[],cov:[],rain:[],dark:[],wind:[],drift:[]},bolts=[],c={};
   for(const key of WK)c[key]=wxT(nameAt(0))[key]; // start settled in the plan's first state
@@ -1768,7 +1852,7 @@ window.__video=(DUR=600,opts={})=>{
     gl.uniform1f(U.uPan,opts.pan||0);gl.uniform1f(U.uSpan,opts.worldAspect||0);
     B.setUniforms(t);
     gl.uniform1f(U.uSeason,S.id);gl.uniform1f(U.uDrift,at(A.drift,t)%DP);gl.uniform1fv(U.uCO,cloudOff(at(A.drift,t)));
-    gl.uniform1f(U.uCov,at(A.cov,t));gl.uniform1f(U.uRain,at(A.rain,t));gl.uniform1f(U.uDark,at(A.dark,t));gl.uniform1f(U.uFlash,flashAt(t));
+    gl.uniform1f(U.uCov,at(A.cov,t));gl.uniform1f(U.uRain,at(A.rain,t));gl.uniform1f(U.uDark,at(A.dark,t));gl.uniform1f(U.uFlash,flashAt(t));gl.uniform1f(U.uLight,lightOn);
     gl.drawArrays(gl.TRIANGLES,0,3);
   }
   return {

@@ -47,6 +47,7 @@ vec3 world(vec2 q,bool refl){
           tc=mix(vec3(.52,.38,.10),vec3(.80,.62,.18),lf);
         }
         c=mix(tc*L,skyH,fr<.5?.2:.08);
+        if(rimK>0.&&!refl&&pine(q+rimD(q),vec2(cx,hy-.002),th,th*.32,ci+fr*99.,.0025)==0.) c=rimLit(c,fr<.5?.3:.4); // lit edge (faint: these trees are only a few pixels wide)
       }
     }
   }

@@ -9,7 +9,7 @@ const vs=`#version 300 es
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
 const U={}; // uniform locations: the engine's and the current biome's
 let prog=null;
-const ENGINE_UNIFORMS=['uRes','uTime','uTod','uSeed','uWind','uMoon','uCov','uRain','uDark','uFlash','uSeason','uDrift','uCO','uPan','uSpan'];
+const ENGINE_UNIFORMS=['uRes','uTime','uTod','uSeed','uWind','uMoon','uCov','uRain','uDark','uFlash','uSeason','uDrift','uCO','uPan','uSpan','uLight'];
 // Builds the program for the current biome B. Runs again when the biome changes and after a lost context is
 // restored (mobile browsers drop it under memory pressure). The fragment shader is the engine prelude (noise, sky,
 // precipitation), then the biome's GLSL, then the engine's main().
@@ -39,6 +39,7 @@ const $=id=>document.getElementById(id);
 const prng=s=>()=>{s=s+0x6D2B79F5|0;let x=Math.imul(s^s>>>15,1|s);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296;};
 const ui=$('ui'),todIn=$('tod'),todOut=$('todOut'),lenIn=$('len'),lenOut=$('lenOut'),liveBtn=$('liveBtn');
 let seed, tod=.70, dayCount=12, live=false;
+let lightOn=0; // lighting pass (uLight), off by default: window.__lighting(true), opts.lighting in exports
 // reduced motion: time stays frozen unless the user scrubs it (or picks Real clock), no lightning, steady wind
 let reduce=false;{const mq=matchMedia('(prefers-reduced-motion: reduce)');reduce=mq.matches;mq.addEventListener?.('change',e=>{reduce=e.matches;});}
 const pad=n=>String(n).padStart(2,'0');

@@ -15,6 +15,7 @@ window.__video=(DUR=600,opts={})=>{
   const GUSTS=opts.gusts||[];
   const smooth=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};
   const gustAt=t=>{let g=0;for(const s of GUSTS){const d=t-s;if(d>0&&d<18)g=Math.max(g,smooth(0,2.5,d)*(1-smooth(10,18,d)));}return 1.1*g;};
+  lightOn=opts.lighting?1:0; // the lighting pass
   const extra=B.exportSetup?.(opts)||{}; // the biome's scripted events (lake: geese), merged into the result
   const A={tod:[],cov:[],rain:[],dark:[],wind:[],drift:[]},bolts=[],c={};
   for(const key of WK)c[key]=wxT(nameAt(0))[key]; // start settled in the plan's first state
@@ -36,7 +37,7 @@ window.__video=(DUR=600,opts={})=>{
     gl.uniform1f(U.uPan,opts.pan||0);gl.uniform1f(U.uSpan,opts.worldAspect||0);
     B.setUniforms(t);
     gl.uniform1f(U.uSeason,S.id);gl.uniform1f(U.uDrift,at(A.drift,t)%DP);gl.uniform1fv(U.uCO,cloudOff(at(A.drift,t)));
-    gl.uniform1f(U.uCov,at(A.cov,t));gl.uniform1f(U.uRain,at(A.rain,t));gl.uniform1f(U.uDark,at(A.dark,t));gl.uniform1f(U.uFlash,flashAt(t));
+    gl.uniform1f(U.uCov,at(A.cov,t));gl.uniform1f(U.uRain,at(A.rain,t));gl.uniform1f(U.uDark,at(A.dark,t));gl.uniform1f(U.uFlash,flashAt(t));gl.uniform1f(U.uLight,lightOn);
     gl.drawArrays(gl.TRIANGLES,0,3);
   }
   return {

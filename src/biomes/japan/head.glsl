@@ -10,6 +10,7 @@ float BX, BW, BA, BY; // bridge: center x, half span, arch height, waterline (sc
 float RX, RY;       // stone lantern: x and the waterline of its rock
 float SEGW, YTOP;   // paper lantern string: span between posts, height of the post tops
 float yoz;          // yozakura: how much the lit lanterns warm the blossoms at night
+float cK;           // set by cherry(): how far inside the canopy outline the last hit was (-1 for trunk and branches)
 
 // ---- lanterns: lit one by one from just before sunset, in the order of their numbers i, and put out one by one
 // after dawn. Numbers: 0 the stone lantern, 1-2 the bridge's end-post lanterns, 3-4 those by the torii, 5 on the

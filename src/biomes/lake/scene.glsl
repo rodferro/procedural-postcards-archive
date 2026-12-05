@@ -1,3 +1,9 @@
+// the cabin's outline (walls, roof, chimney), for its rim light; lx, ly from the middle of its base
+bool cabinIn(float lx,float ly,float w,float wh,float rh,float ov){
+  if(ly>=0.&&ly<wh&&abs(lx)<w*.5) return true;
+  if(ly>=wh&&ly<wh+rh&&abs(lx)<(w*.5+ov)*(1.-(ly-wh)/rh)) return true;
+  return lx>w*.18&&lx<w*.31&&ly>wh+rh*.25&&ly<wh+rh*1.2;
+}
 // the whole frame: the world above the waterline (world()), the lake mirroring it, then the foreground (shore,
 // cabin, smoke, framing pines, precipitation, leaves, fireflies)
 vec3 biomeScene(vec2 q){
@@ -41,9 +47,11 @@ vec3 biomeScene(vec2 q){
   }
   // autumn dawn mist: a low band over the lake and the far shore's tree line, thickest around sunrise and gone
   // by late morning; rain and strong wind clear it. Drawn after the water so it isn't reflected.
+  float med=0.; // mist for the lighting pass's shafts
   if(AUT){
     float mist=smoothstep(.20,.245,uTod)*(1.-smoothstep(.31,.42,uTod))*(1.-uRain)*(1.-smoothstep(.9,1.4,uWind));
     float my=q.y<hy?exp(-pow((hy-q.y)/.11,2.)):exp(-pow((q.y-hy-.004)/.035,2.));
+    med=mist*my;
     if(mist*my>.01){
       float wx=q.x+uPan;
       float wn=.6*n2(vec2(wx*5.+dcyc(.02,289.),q.y*28.))+.4*n2(vec2(wx*13.+dcyc(.05,289.)+3.,q.y*55.));
@@ -105,6 +113,7 @@ vec3 biomeScene(vec2 q){
         if(abs(wn.x)<.6/H||abs(wn.y)<.6/H) col=vec3(.22,.13,.08)*L;
       }
     }
+    if(rimK>0.&&cabinIn(lx,ly,w,wh,rh,ov)){vec2 rd=rimD(vec2(q.x+uPan,q.y));if(!cabinIn(lx+rd.x,ly+rd.y,w,wh,rh,ov)) col=rimLit(col,1.);}
     // smoke puffs rising from the chimney, carried by the wind
     vec2 ct=vec2(cabX+w*.245,baseY+wh+rh*1.2);
     vec3 smk=mix(vec3(.5,.52,.62),vec3(.8,.82,.87),dayAmt);
@@ -129,6 +138,7 @@ vec3 biomeScene(vec2 q){
       vec3 tc=mix(vec3(.035,.07,.06),vec3(.09,.17,.12),lf);
       if(WIN){float ft=fract((q.y-b.y-.02)/p.y*4.+.15);if(ft<.3&&hash21(floor(q*H)+p.w)>.18)tc=mix(vec3(.62,.68,.82),vec3(.88,.92,1.),lf);}
       col=tc*mix(L,vec3(1.),.3);
+      if(rimK>0.&&pine(q+rimD(vec2(q.x+uPan,q.y)),b+vec2(0.,.02),p.y,p.z,p.w+50.,.008)==0.) col=rimLit(col,1.);
     }
   }
 
@@ -164,5 +174,5 @@ vec3 biomeScene(vec2 q){
       else if(d<2.2) col+=vec3(.4,.38,.1)*blink*night*.35;
     }
   }
-  return col;
+  return lightPass(q,col,1.,med,1.);
 }

@@ -135,6 +135,7 @@ vec4 cherry(vec2 q,float bx,float dir,vec2 v){
     if(seam<.12&&dy<-.15) lv-=.22;                      // shadow under each clump
     vec3 bc=lv<.28?vec3(.66,.42,.54):lv<.5?vec3(.84,.60,.71):lv<.72?vec3(.95,.78,.85):vec3(1.,.92,.94);
     // yozakura: at night the lit lanterns below wash the blossoms warm pink, most on the lower branches
+    cK=bestK;
     return vec4(bc*mix(L,vec3(1.),.08)+bc*vec3(1.,.55,.5)*yoz*(1.-smoothstep(.45,1.05,q.y)),1.);
   }
   // trunk and branches: tapered capsules, scaled from the ground (taller in portrait, to reach the canopy)
@@ -150,6 +151,7 @@ vec4 cherry(vec2 q,float bx,float dir,vec2 v){
       float side=dd.x*dir*lightSide; // bark: darker on the shadow side, with rough rings
       vec3 tc=mix(vec3(.13,.09,.09),vec3(.27,.19,.17),litF(side>0.));
       if(hash21(vec2(floor(q.y*H*.5),float(i)))<.25) tc*=.8;
+      cK=-1.;
       return vec4(tc*L,1.);
     }
   }
@@ -299,8 +301,14 @@ vec3 biomeScene(vec2 q){
   if(pon>0.&&q.y<ytop+.08) col+=LAMP*pon*glow(q,pl.xy,38.)*.4; // halo
   // the framing cherry trees
   float off=.07*(1.-fyJ()); // in portrait the trunks stand partly outside the frame
+  // rim light: only near the outline (cK small) is the neighbor toward the light worth testing. canA: canopy and
+  // trunk coverage, which blocks the lighting pass's shafts
   vec4 ct=cherry(q,aspect*.06-off,1.,vec2(0.));col=mix(col,ct.rgb,ct.a);
+  float canA=ct.a;
+  if(rimK>0.&&ct.a>0.&&cK<.35&&cherry(q+rimD(vec2(q.x+uPan,q.y)),aspect*.06-off,1.,vec2(0.)).a==0.) col=rimLit(col,.9);
   ct=cherry(q,aspect*.95+off,-1.,vec2(.03,-.04));col=mix(col,ct.rgb,ct.a);
+  canA=max(canA,ct.a);
+  if(rimK>0.&&ct.a>0.&&cK<.35&&cherry(q+rimD(vec2(q.x+uPan,q.y)),aspect*.95+off,-1.,vec2(.03,-.04)).a==0.) col=rimLit(col,.9);
   if(uRain>0.) col=showers(q,col);
   // falling petals everywhere; gusts (hanafubuki) send clouds of them across; fewer in rain
   float gst=smoothstep(.6,1.3,uWind);
@@ -319,5 +327,6 @@ vec3 biomeScene(vec2 q){
       col=mix(col,max(pc*max(L,vec3(.22))*mix(.6,1.,dayAmt),pc*plit),.95);
     }
   }
-  return col;
+  // the lighting pass: shafts only where the canopies don't cover, thicker in the dawn haze; motes rarer than the lake's
+  return lightPass(q,col,1.-.85*canA,dawnH*my,.35);
 }

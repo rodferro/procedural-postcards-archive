@@ -7,6 +7,7 @@ uniform float uCO[10]; // cloud drift offset per layer and fbm octave, already w
 // uSpan is the width of the world the sun and moon cross (0 = this frame's width). A portrait Short uses the 16:9
 // episode's world (uSpan 16/9) and pans to the peak, so sky, sun and light match the episode.
 uniform float uPan, uSpan;
+uniform float uLight; // lighting pass (rim light, god rays, motes, deeper low-sun shadows): 1 on, 0 off (default)
 out vec4 outColor;
 
 float H, hy, aspect, span, dayAmt, twi, night;

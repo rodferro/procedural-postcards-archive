@@ -29,9 +29,10 @@ function frame(now){
   gl.uniform1f(U.uMoon,((dayCount%29.5)/29.5+.5)%1);
   B.setUniforms(t);
   gl.uniform1f(U.uSeason,S.id);gl.uniform1f(U.uDrift,reduce?0:drift%DP);gl.uniform1fv(U.uCO,cloudOff(reduce?0:drift));
-  gl.uniform1f(U.uCov,cur.cov);gl.uniform1f(U.uRain,cur.rain);gl.uniform1f(U.uDark,cur.dark);gl.uniform1f(U.uFlash,Math.min(1,flash));
+  gl.uniform1f(U.uCov,cur.cov);gl.uniform1f(U.uRain,cur.rain);gl.uniform1f(U.uDark,cur.dark);gl.uniform1f(U.uFlash,Math.min(1,flash));gl.uniform1f(U.uLight,lightOn);
   gl.drawArrays(gl.TRIANGLES,0,3);
   }
 }
 requestAnimationFrame(frame);
 window.__setTod=v=>{tod=v;};
+window.__lighting=(on=true)=>{lightOn=on?1:0;};

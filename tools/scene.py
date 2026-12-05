@@ -66,6 +66,8 @@ def add_scene_args(ap):
                    "(about 36 s each), comma-separated, e.g. 95,410 (default: none)")
     g.add_argument("--gusts", type=times_arg, help="times in seconds when a strong gust starts (about 18 s each; "
                    "a hanafubuki in the garden), comma-separated, e.g. 105,450 (default: none)")
+    g.add_argument("--lighting", action="store_true", help="the lighting pass: rim light, god rays, dust motes and "
+                   "deeper shadows at low sun (default: off)")
     g.add_argument("--pan", type=float, default=0, help="shift the distant scenery, sun and moon left by this many "
                    "screen heights, to frame a different part of the world (default: 0)")
     g.add_argument("--world-aspect", type=float, default=0, help="width/height of the world the sun and moon cross "
@@ -99,6 +101,8 @@ def video_call(args):
         opts["geese"] = args.geese
     if args.gusts:
         opts["gusts"] = args.gusts
+    if args.lighting:
+        opts["lighting"] = True
     if getattr(args, "pan", 0):
         opts["pan"] = args.pan
     if getattr(args, "world_aspect", 0):

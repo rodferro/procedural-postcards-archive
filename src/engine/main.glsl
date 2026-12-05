@@ -31,6 +31,7 @@ void main(){
   L*=1.-uDark*.4;
   skyZ+=uFlash*vec3(.5,.55,.7);skyH+=uFlash*vec3(.6,.65,.8);L+=uFlash*.6;
 
+  lightSetup(); // the lighting pass's per-frame values (all 0 with uLight off)
   vec3 col=biomeScene(q);
 
   // pixel-art palette: per-channel quantize with ordered dither

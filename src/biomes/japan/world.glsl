@@ -25,6 +25,7 @@ vec3 world(vec2 q,bool refl){
         pm<4.5?vec3(.42,.40,.38):pm<5.5?vec3(.27,.21,.13):pm<6.5?vec3(.12,.08,.07):vec3(.06,.05,.06);
       c=mix(pc*L,skyH,.26+uDark*.3);
       if(pm>5.5&&pm<6.5) c+=LAMP*lampOn(4.5)*flick(4.5)*.9;             // the window lights with the torii lanterns
+      if(rimK>0.&&!refl&&pagoda(pp+rimD(q))==0.) c=rimLit(c,.75);           // lit edge
     }
   }
   // trees along the far bank, green and pink
@@ -43,7 +44,10 @@ vec3 world(vec2 q,bool refl){
   // torii on the far bank, flanked by two small stone lanterns
   float tx=span*(aspect<1.?.78:.64);
   float tk=torii(q-vec2(tx,hy-.002),.95);
-  if(tk>0.) c=mix((tk>1.5?vec3(.09,.08,.08):vec3(.80,.23,.13))*L,skyH,.12);
+  if(tk>0.){
+    c=mix((tk>1.5?vec3(.09,.08,.08):vec3(.80,.23,.13))*L,skyH,.12);
+    if(rimK>0.&&!refl&&torii(q+rimD(q)-vec2(tx,hy-.002),.95)==0.) c=rimLit(c,.85);
+  }
   for(int i=0;i<2;i++){
     vec2 lp=q-vec2(tx+(float(i)*2.-1.)*.05,hy-.002);
     if(abs(lp.x)<.0016&&lp.y>0.&&lp.y<.016) c=mix(vec3(.45,.44,.42)*L,skyH,.2);
