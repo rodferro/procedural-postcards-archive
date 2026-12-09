@@ -1,0 +1,277 @@
+{
+  "scene": "mountain-lake",
+  "title": "Mountain lake, summer morning",
+  "reference": "reference/capture.json",
+  "seeds": {
+    "scene": 1187,
+    "overrides": {}
+  },
+  "camera": {
+    "position": [
+      0,
+      0,
+      7.0
+    ],
+    "lens_mm": 30,
+    "sensor_mm": 36,
+    "resolution_aspect": 1.7777777777777777,
+    "horizon_from_bottom": 0.36,
+    "clip_end": 80000
+  },
+  "sky": {
+    "zenith": "#4e89d8",
+    "horizon": "#8fbdf0",
+    "gradient_height": 0.5,
+    "gradient_power": 0.6,
+    "glow": "#ffd7ae",
+    "glow_strength": 0.28,
+    "glow_tightness": 16.0,
+    "disc": "#fff4d8",
+    "disc_deg": 1.6,
+    "fill": 0.8,
+    "sun_azimuth_deg": -25.6,
+    "sun_elevation_deg": 7.0,
+    "sun_color": "#ffd8aa",
+    "sun_strength": 4.0,
+    "sun_angle_deg": 0.8
+  },
+  "atmosphere": {
+    "color": "#8cabcb",
+    "distance_m": 8000,
+    "max": 0.82,
+    "altitude_m": 2500,
+    "altitude_k": 0.3
+  },
+  "clouds": [
+    {
+      "distance": 26000,
+      "screen_y": [
+        0.55,
+        1.12
+      ],
+      "base": 0.19,
+      "stretch": [
+        1.5,
+        6.0
+      ],
+      "threshold": 0.44
+    },
+    {
+      "distance": 30000,
+      "screen_y": [
+        0.75,
+        1.35
+      ],
+      "base": 0.19,
+      "stretch": [
+        1.0,
+        4.5
+      ],
+      "threshold": 0.45,
+      "opacity": 0.9
+    }
+  ],
+  "terrain": {
+    "far_range": {
+      "extent": [
+        -17000,
+        17000,
+        8000,
+        20000
+      ],
+      "cell": 50,
+      "kind": "ridged",
+      "scale": 3600,
+      "octaves": 6,
+      "amplitude": 1750,
+      "rise": [
+        8000,
+        10500
+      ],
+      "fall": [
+        17500,
+        20000
+      ],
+      "landmarks": [
+        {
+          "x": -1300,
+          "y": 12500,
+          "height": 2700,
+          "radius": 6500,
+          "power": 1.15
+        }
+      ]
+    },
+    "far_range_look": {
+      "rock": "#56627a",
+      "rock_light": "#7d8aa5",
+      "snow": "#e6edf8",
+      "snow_line_m": 2150,
+      "patch_scale": 0.0009
+    },
+    "hills": {
+      "extent": [
+        -7000,
+        7000,
+        380,
+        5600
+      ],
+      "cell": 20,
+      "kind": "fbm",
+      "scale": 1100,
+      "octaves": 6,
+      "amplitude": 380,
+      "base": -3.0,
+      "rise": [
+        600,
+        3200
+      ],
+      "shore": [
+        430,
+        60,
+        7.0
+      ]
+    },
+    "hills_look": {
+      "forest": "#22432e",
+      "forest_light": "#4b7f4f",
+      "patch_scale": 0.01,
+      "depth_squash": 0.3
+    }
+  },
+  "water": {
+    "color": "#2c6079",
+    "roughness": 0.03,
+    "ripple_scale": [
+      0.05,
+      0.8
+    ],
+    "ripple_strength": 0.25
+  },
+  "bank": {
+    "y_back": 18.0,
+    "edge_y": 30.0,
+    "top_z": 1.0,
+    "soil": "#33241a",
+    "grass": "#5a8a36",
+    "grass_height": [
+      0.18,
+      0.7
+    ]
+  },
+  "vegetation": {
+    "material": {
+      "foliage": "#2f4d38",
+      "trunk": "#3a2a20"
+    },
+    "shoreline": {
+      "variants": 14,
+      "nominal_height": 20.0,
+      "pine": {
+        "detail": 0,
+        "whorls": 8,
+        "clusters": [
+          3,
+          5
+        ],
+        "width": 0.27,
+        "gap": 0.12,
+        "whorl_jitter": 0.5,
+        "tooth": 0.3,
+        "top_spike": 0.08
+      },
+      "width_range": [
+        0.22,
+        0.32
+      ],
+      "rows": [
+        {
+          "name": "back",
+          "y": [
+            540,
+            620
+          ],
+          "spacing": 4.5,
+          "density_scale": 55,
+          "threshold": 0.36,
+          "height": [
+            8,
+            27
+          ]
+        },
+        {
+          "name": "front",
+          "y": [
+            470,
+            505
+          ],
+          "spacing": 6.0,
+          "density_scale": 70,
+          "threshold": 0.37,
+          "height": [
+            11,
+            38
+          ]
+        }
+      ],
+      "x_range": [
+        -560,
+        560
+      ]
+    },
+    "framing": [
+      {
+        "screen_x": 0.05,
+        "distance": 27.0,
+        "top": 0.665,
+        "pine": {
+          "width": 0.21,
+          "whorls": 15,
+          "asymmetry": 0.15,
+          "core": 0.55
+        }
+      },
+      {
+        "screen_x": 0.15,
+        "distance": 26.0,
+        "top": 0.48,
+        "pine": {
+          "width": 0.22,
+          "whorls": 11,
+          "core": 0.55
+        }
+      },
+      {
+        "screen_x": 0.94,
+        "distance": 27.5,
+        "top": 0.575,
+        "pine": {
+          "width": 0.22,
+          "whorls": 13,
+          "asymmetry": 0.2,
+          "core": 0.55
+        }
+      }
+    ]
+  },
+  "render": {
+    "seed": 1187,
+    "threads": 8,
+    "samples": 64,
+    "denoise": true,
+    "filter_width": 1.5,
+    "view_transform": "Standard",
+    "look": "None",
+    "exposure": 0.0,
+    "preview_sizes": [
+      [
+        640,
+        360
+      ],
+      [
+        320,
+        180
+      ]
+    ]
+  }
+}

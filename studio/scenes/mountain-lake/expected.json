@@ -1,0 +1,76 @@
+{
+  "_doc": "Expected decoded-pixel hashes (lib/infra.pixel_sha256) for `studio.py verify`, and the 1C regression-check thresholds.",
+  "_platform": {
+    "blender": "5.3.0 (02f0899d78e3)",
+    "device": "CPU",
+    "system": "Darwin arm64",
+    "note": "Cycles output is deterministic for a fixed build, platform and thread count; other platforms may differ in the last bits."
+  },
+  "baselines": {
+    "1a": {
+      "recipe": "history/1a-baseline-recipe.json",
+      "source_build": "preview-t5",
+      "pixels": {
+        "preview-320x180.png": "db95f3a4d2d37c04ee79febe3b9e1fbd19de521111ec99cfcbf17977898ce285",
+        "preview-640x360.png": "c5f13ec136bd2b81856bcca12450dcf5f8356c5363ccb34bcfa7c16fb4050c36"
+      }
+    },
+    "1a1": {
+      "recipe": "history/1a1-recipe.json",
+      "source_build": "preview-timing-refined",
+      "pixels": {
+        "preview-320x180.png": "07b5d2db88d715bd57e08ddd59210464ea0f2354a0edce92ba814db69c8af78a",
+        "preview-640x360.png": "4aee3a3370442c981ecdc1b4c1b2a5b82ea11358e131d3bd4f41d1722cad8fec"
+      }
+    },
+    "1a2": {
+      "recipe": "history/1a2-recipe.json",
+      "source_build": "preview-1a2-final",
+      "pixels": {
+        "preview-320x180.png": "10c3ee4d3234cf4283ae54b582584ef518a2e0a97df2255e882978aa9195545d",
+        "preview-640x360.png": "ad24bb882aa7c8492b479413fca50408fd794aef151d2d99aa56c707c3cac0d7"
+      }
+    }
+  },
+  "approved": {
+    "recipe": "recipe.json",
+    "source_build": "finish-1b-final (from passes-1b-p2)",
+    "finish": {
+      "F0-native-320": "22983a96b59ef978af2486c0a7a519ab426e0fbf2c46f5e7a2cb0b462dbffc0e",
+      "F0-native-640": "7b158e82f6dce3f8ac5d12b0038c01b97b165c5c7a0654e57203ada96c4bf2ef",
+      "F0-ss-320": "dbb383c797a9db33e327e6f954c5579e9ead30a41485519f6a0cab233164c357",
+      "F0-ss-640": "c83fb7ee175ad76baec2de18f1976fcc3fab8549d71a43008b4846cea625414f",
+      "F1-native-320": "3fd7ef1697deaa313f75428e176237c5cc13fb19628cf13c8925d2f9ad0f7fc0",
+      "F1-native-640": "c9dc46de225109fc175caa8ccf01f6a95b3f25f99c0a5460a4db77bbbc063a5d",
+      "F1-ss-320": "aef84ce09dfa62d2ab718d7eba4dc19265841a470f5a41a92b96367ef2f3f7de",
+      "F1-ss-640": "51c5e8a2b42645251ee3662705b18c0b13e508a23f8c0c649ee011defa3693cf",
+      "F2-native-320": "763c3e6141318d7a5cc961200160d1f6a1e951a0122d2d5263e937f6110d0cf0",
+      "F2-native-640": "302087beca763e3c99aac4012623688522cd8a85789deaf0783c166d00191b77",
+      "F2-ss-320": "1e00ba16be28fc9428151f0d1796b38f00fa13ff5990b216334b95e41887b9f5",
+      "F2-ss-640": "bf133291b882aae19bcd2364da06b6c19f5b08c04714e3f9f85fd9a91af86aa6",
+      "F3-native-320": "bee8042a32f59c11efc5a41c5c02ff590b4eb0898a6b4300ebc8fc704f19da77",
+      "F3-native-640": "e9dbb208d3fb7f59c3690975766d9b46d6dcf2d5c668bc5457ca8728a8cf3e91",
+      "F3-ss-320": "d7b67416e44cee8d51421f76f0b5ce0e964c3b9270f7169d5ac3a4ac22ad8a05",
+      "F3-ss-640": "b05f17d59bd9ffcc13a12c3083cff978b380a11d507e915bc1e8e20108004aad",
+      "F3n-native-320": "4dddb875783a0704737e65ed56ecbe7cf06f90fb04667575f053a417e868e493",
+      "F3n-native-640": "7e81dfa67b8953ef3d014f703628ef2acd176412143fac34630e1bc0022cbea2",
+      "F3n-ss-320": "6c904218b14faf301ddd7f4278013193de63e700d3183ad5f9dce2535a047979",
+      "F3n-ss-640": "3a66bc20290602de7ded9520394312c4e180b7c9eb3ef4229ee4a79a30bf4506"
+    }
+  },
+  "checks": {
+    "effects": {
+      "_doc": "Measured at 1C: accents 12 / 109 / 572 px, streaks 5.1-5.9% of water. Minimums are about half; the streak band catches both disabled and flooded streaks.",
+      "accent_min_px": {
+        "native-320": 6,
+        "native-640": 50,
+        "ss-1280": 280
+      },
+      "streak_fraction_of_water": [
+        0.02,
+        0.15
+      ]
+    },
+    "role_agreement_min": 0.9
+  }
+}

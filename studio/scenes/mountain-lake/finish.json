@@ -1,0 +1,177 @@
+{
+  "_doc": "Finishing presets (lib/finish.py). Each runs on native and supersampled passes at 320x180 and 640x360. F0 legacy WebGL quantisation; F1 minimal (role-aware reduction, authored palette snap, no dither); F2 selective (grade, sky/water palettes, sky-only transition dither); F3 cluster-aware (F2 plus cleanup); F3n F3 without any dither. Keys starting with _ are not presets: _export holds the export defaults (640x360 is the provisional default), _review_crops the detail-crop boxes for review sheets.",
+  "F0": {
+    "legacy": {
+      "levels": 13
+    }
+  },
+  "F1": {
+    "reduce": {
+      "accent_cover": 0.2
+    },
+    "snap": {
+      "max_colors": 10,
+      "min_share": 0.004
+    },
+    "accent_colors": 3
+  },
+  "F2": {
+    "reduce": {
+      "accent_cover": 0.2
+    },
+    "grade": {
+      "green_hue": [
+        120,
+        170
+      ],
+      "hue_soft": 15,
+      "chroma": 0.78,
+      "hue_shift": -6,
+      "near_value": 0.82,
+      "near_chroma": 0.8
+    },
+    "snap": {
+      "max_colors": 10,
+      "min_share": 0.004
+    },
+    "continuous": {
+      "sky": {
+        "colors": 8,
+        "dither_width": 0.35,
+        "keep_err": 0.08
+      },
+      "water": {
+        "colors": 10,
+        "dither_width": 0.0,
+        "keep_err": 0.15
+      }
+    },
+    "accent_colors": 3
+  },
+  "F3": {
+    "reduce": {
+      "accent_cover": 0.2
+    },
+    "grade": {
+      "green_hue": [
+        120,
+        170
+      ],
+      "hue_soft": 15,
+      "chroma": 0.78,
+      "hue_shift": -6,
+      "near_value": 0.82,
+      "near_chroma": 0.8
+    },
+    "snap": {
+      "max_colors": 10,
+      "min_share": 0.004
+    },
+    "continuous": {
+      "sky": {
+        "colors": 8,
+        "dither_width": 0.35,
+        "keep_err": 0.08
+      },
+      "water": {
+        "colors": 10,
+        "dither_width": 0.0,
+        "keep_err": 0.15
+      }
+    },
+    "cleanup": {
+      "singletons": true,
+      "small_clusters": {
+        "roles": [
+          3,
+          4,
+          7,
+          8
+        ]
+      },
+      "water_horizontal": 2,
+      "bank_majority": 2,
+      "water_hmode": 5
+    },
+    "accent_colors": 3
+  },
+  "F3n": {
+    "reduce": {
+      "accent_cover": 0.2
+    },
+    "grade": {
+      "green_hue": [
+        120,
+        170
+      ],
+      "hue_soft": 15,
+      "chroma": 0.78,
+      "hue_shift": -6,
+      "near_value": 0.82,
+      "near_chroma": 0.8
+    },
+    "snap": {
+      "max_colors": 10,
+      "min_share": 0.004
+    },
+    "continuous": {
+      "sky": {
+        "colors": 8,
+        "dither_width": 0.0,
+        "keep_err": 0.08
+      },
+      "water": {
+        "colors": 10,
+        "dither_width": 0.0,
+        "keep_err": 0.15
+      }
+    },
+    "cleanup": {
+      "singletons": true,
+      "small_clusters": {
+        "roles": [
+          3,
+          4,
+          7,
+          8
+        ]
+      },
+      "water_horizontal": 2,
+      "bank_majority": 2,
+      "water_hmode": 5
+    },
+    "accent_colors": 3
+  },
+  "_export": {
+    "preset": "F3n",
+    "source": "ss",
+    "res": 640,
+    "scale": 4
+  },
+  "_review_crops": {
+    "mountains": [
+      0.22,
+      0.24,
+      0.72,
+      0.5
+    ],
+    "forested hills": [
+      0.28,
+      0.43,
+      0.78,
+      0.63
+    ],
+    "framing pines": [
+      0.0,
+      0.3,
+      0.26,
+      0.98
+    ],
+    "water": [
+      0.26,
+      0.6,
+      0.76,
+      0.94
+    ]
+  }
+}

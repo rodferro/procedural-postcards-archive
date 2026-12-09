@@ -1,0 +1,44 @@
+{
+  "description": "Procedural Postcards mountain lake, summer morning (07:12), clear, seed 1187: the Studio Phase 1 artistic benchmark",
+  "page": "dist/index.html",
+  "spec": {
+    "hash": "#seed1187",
+    "duration": 60,
+    "frame": 0,
+    "fps": 30,
+    "size": [
+      320,
+      180
+    ],
+    "opts": {
+      "winter": false,
+      "todStart": 0.3,
+      "plan": [
+        [
+          0,
+          "clear"
+        ]
+      ],
+      "lighting": true
+    }
+  },
+  "time_of_day": "0.30 of a day = 07:12; 0.25 is sunrise",
+  "renderer": "Chromium (Playwright) + SwiftShader",
+  "chromium": "153.0.8010.12",
+  "launch_args": [
+    "--use-gl=angle",
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader"
+  ],
+  "git": {
+    "commit": "5e5f8e11b5ac3bb6b876deaee91f32c28d0e0e67",
+    "branch": "studio-phase1",
+    "dirty_paths": [
+      "?? studio/"
+    ]
+  },
+  "captured_utc": "2026-12-09T13:00:48.426030+00:00",
+  "dist_index_sha256": "aa7b5cd43018cd05d0379a51ae004a2ad2d28d2b88d67d6238988d89a2756905",
+  "png_sha256": "5263309a8eed32ac63af2dbfe342be7b944fdcc85831dd5e314ec6712f42cf4f",
+  "pixels_sha256": "542c0590e91429b48183eca5b1da6741f35846eca0743cfa29e2cea462b20637"
+}

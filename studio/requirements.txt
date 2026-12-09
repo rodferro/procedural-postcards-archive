@@ -1,0 +1,4 @@
+# Host-side tools for Postcards Studio (studio/.venv only; the WebGL project's requirements are separate).
+numpy==2.5.5
+Pillow==13.0.0
+playwright==1.63.0
