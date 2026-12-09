@@ -1,0 +1,608 @@
+{
+  "scene": "mountain-lake",
+  "title": "Mountain lake, summer morning (1B: 1A.2 plus finishing-stage material adjustments)",
+  "reference": "reference/capture.json",
+  "seeds": {
+    "scene": 1187,
+    "overrides": {}
+  },
+  "camera": {
+    "position": [
+      0,
+      0,
+      7.0
+    ],
+    "lens_mm": 30,
+    "sensor_mm": 36,
+    "resolution_aspect": 1.7777777777777777,
+    "horizon_from_bottom": 0.36,
+    "clip_end": 80000
+  },
+  "sky": {
+    "zenith": "#3570d2",
+    "horizon": "#86b8ef",
+    "gradient_height": 0.5,
+    "gradient_power": 0.6,
+    "glow": "#ffd7ae",
+    "glow_strength": 0.2,
+    "glow_tightness": 20.0,
+    "disc": "#fff4d8",
+    "disc_deg": 1.6,
+    "fill": 0.7,
+    "sun_azimuth_deg": -27.0,
+    "sun_elevation_deg": 5.0,
+    "sun_color": "#ffc48a",
+    "sun_strength": 4.6,
+    "sun_angle_deg": 0.8,
+    "horizon_glow": {
+      "color": "#ffc996",
+      "strength": 0.5,
+      "height": 0.045,
+      "spread": 5.0
+    }
+  },
+  "atmosphere": {
+    "color": "#8db0c8",
+    "distance_m": 8000,
+    "max": 0.72,
+    "altitude_m": 2500,
+    "altitude_k": 0.3
+  },
+  "clouds": [
+    {
+      "distance": 26000,
+      "screen_y": [
+        0.55,
+        1.12
+      ],
+      "base": 0.19,
+      "stretch": [
+        1.5,
+        6.0
+      ],
+      "threshold": 0.46,
+      "distortion": 0.0,
+      "shade": "#bccae4",
+      "top_offset": 0.2
+    },
+    {
+      "distance": 30000,
+      "screen_y": [
+        0.75,
+        1.35
+      ],
+      "base": 0.19,
+      "stretch": [
+        1.0,
+        4.5
+      ],
+      "threshold": 0.45,
+      "opacity": 0.9,
+      "distortion": 0.25,
+      "shade": "#bccae4",
+      "top_offset": 0.2
+    }
+  ],
+  "terrain": {
+    "far_range": {
+      "extent": [
+        -17000,
+        17000,
+        8000,
+        20000
+      ],
+      "cell": 50,
+      "kind": "ridged",
+      "scale": 3000,
+      "octaves": 7,
+      "amplitude": 1750,
+      "rise": [
+        8000,
+        10500
+      ],
+      "fall": [
+        15500,
+        18500
+      ],
+      "landmarks": [
+        {
+          "x": -1300,
+          "y": 12500,
+          "height": 3000,
+          "radius": 7000,
+          "power": 1.75,
+          "arms": 5,
+          "arm_depth": 0.28,
+          "arm_phase_deg": 20,
+          "skew": [
+            0.12,
+            -0.05
+          ]
+        },
+        {
+          "x": -3900,
+          "y": 13800,
+          "height": 1950,
+          "radius": 3000,
+          "power": 1.5,
+          "arms": 3,
+          "arm_depth": 0.3,
+          "arm_phase_deg": 60
+        }
+      ],
+      "warp": 900,
+      "lean": [
+        90,
+        0.3
+      ]
+    },
+    "far_range_look": {
+      "rock": "#46526c",
+      "rock_light": "#8a97b2",
+      "snow": "#eef3fb",
+      "snow_line_m": 2150,
+      "patch_scale": 0.0009
+    },
+    "hills": {
+      "extent": [
+        -7000,
+        7000,
+        380,
+        5600
+      ],
+      "cell": 20,
+      "kind": "fbm",
+      "scale": 1100,
+      "octaves": 6,
+      "amplitude": 380,
+      "base": -3.0,
+      "rise": [
+        600,
+        3200
+      ],
+      "shore": [
+        430,
+        60,
+        7.0
+      ]
+    },
+    "hills_look": {
+      "forest": "#557d45",
+      "forest_light": "#7a9f55",
+      "patch_scale": 0.01,
+      "depth_squash": 0.3
+    }
+  },
+  "water": {
+    "color": "#2c6079",
+    "roughness": 0.03,
+    "ripple_scale": [
+      0.05,
+      0.8
+    ],
+    "ripple_strength": 0.25,
+    "style": "bands",
+    "band_rows": 450,
+    "band_width": 6,
+    "band_tilt": 0.025,
+    "streak_rows": 200,
+    "streak_tilt": -0.035,
+    "streak_cover": 0.18,
+    "ripple_steps": 3,
+    "streak_width": 14,
+    "streak_threshold": 0.63
+  },
+  "bank": {
+    "y_back": 18.0,
+    "edge_y": 34.0,
+    "top_z": 1.0,
+    "soil": "#4a3e22",
+    "grass": "#5f8f38",
+    "grass_height": [
+      0.18,
+      0.7
+    ],
+    "grass_width": 0.1,
+    "moss": "#55602c",
+    "tufts": {
+      "per_m": 8.0,
+      "blades": [
+        8,
+        18
+      ],
+      "spread": 0.14,
+      "height": [
+        0.3,
+        0.9
+      ],
+      "band": 3.0,
+      "fill": 30
+    },
+    "specular": 0.0
+  },
+  "vegetation": {
+    "material": {
+      "foliage": "#2f4d38",
+      "trunk": "#3a2a20"
+    },
+    "shoreline": {
+      "variants": 14,
+      "nominal_height": 20.0,
+      "pine": {
+        "whorls": 7,
+        "width": 0.27,
+        "tooth": 0.4,
+        "whorl_jitter": 0.5,
+        "top_spike": 0.08,
+        "droop": 0.3,
+        "foliage": "#548f5a",
+        "inner_shade": 0.72
+      },
+      "width_range": [
+        0.22,
+        0.32
+      ],
+      "rows": [
+        {
+          "name": "back",
+          "y": [
+            540,
+            620
+          ],
+          "spacing": 4.5,
+          "density_scale": 55,
+          "threshold": 0.36,
+          "height": [
+            8,
+            27
+          ]
+        },
+        {
+          "name": "front",
+          "y": [
+            470,
+            505
+          ],
+          "spacing": 6.0,
+          "density_scale": 70,
+          "threshold": 0.37,
+          "height": [
+            11,
+            38
+          ]
+        }
+      ],
+      "x_range": [
+        -560,
+        560
+      ],
+      "representation": "silhouette"
+    },
+    "framing": [
+      {
+        "screen_x": 0.05,
+        "distance": 27.0,
+        "top": 0.665,
+        "pine": {
+          "width": 0.2,
+          "whorls": 15,
+          "asymmetry": 0.15,
+          "skirt": 0.3,
+          "crown_base": 0.1,
+          "foliage": "#2d463a",
+          "clusters": [
+            5,
+            8
+          ]
+        }
+      },
+      {
+        "screen_x": 0.15,
+        "distance": 26.0,
+        "top": 0.48,
+        "pine": {
+          "width": 0.2,
+          "whorls": 12,
+          "skirt": 0.28,
+          "crown_base": 0.1,
+          "foliage": "#2d463a",
+          "asymmetry": 0.1
+        }
+      },
+      {
+        "screen_x": 0.94,
+        "distance": 27.5,
+        "top": 0.575,
+        "pine": {
+          "width": 0.21,
+          "whorls": 17,
+          "asymmetry": 0.15,
+          "skirt": 0.25,
+          "crown_base": 0.1,
+          "foliage": "#2d463a",
+          "whorl_jitter": 0.6,
+          "clusters": [
+            5,
+            8
+          ],
+          "droop": 0.32
+        }
+      }
+    ],
+    "forest": {
+      "variants": 16,
+      "nominal_height": 20,
+      "pine": {
+        "whorls": 4,
+        "width": 0.3,
+        "tooth": 0.45,
+        "whorl_jitter": 0.6,
+        "droop": 0.3,
+        "foliage": "#5c9a62",
+        "inner_shade": 0.75
+      },
+      "width_range": [
+        0.24,
+        0.36
+      ],
+      "y_range": [
+        640,
+        5400
+      ],
+      "spacing": 8,
+      "spacing_growth": 0.6,
+      "density_scale": 220,
+      "threshold": 0.38,
+      "clearing_scale": 800,
+      "clearing_threshold": 0.42,
+      "height": [
+        12,
+        30
+      ],
+      "min_ground": 2.0,
+      "tint_jitter": 0.2,
+      "light_fraction": 0.1
+    }
+  },
+  "render": {
+    "seed": 1187,
+    "threads": 8,
+    "samples": 64,
+    "denoise": true,
+    "filter_width": 1.5,
+    "view_transform": "Standard",
+    "look": "None",
+    "exposure": 0.0,
+    "preview_sizes": [
+      [
+        640,
+        360
+      ],
+      [
+        320,
+        180
+      ]
+    ]
+  },
+  "rim": {
+    "color": "#ffc27a",
+    "strength": 1.4,
+    "power": 4.0,
+    "translucency": 0.1
+  },
+  "style": {
+    "mode": "authored",
+    "light": [
+      -70,
+      28
+    ],
+    "atmosphere": {
+      "color": "#93acd0",
+      "steps": [
+        [
+          0,
+          0.0
+        ],
+        [
+          1800,
+          0.1
+        ],
+        [
+          4500,
+          0.2
+        ],
+        [
+          10000,
+          0.34
+        ],
+        [
+          13800,
+          0.48
+        ],
+        [
+          16500,
+          0.6
+        ]
+      ]
+    },
+    "far_range": {
+      "shade": {
+        "smooth_m": 220,
+        "shadow_m": 3000,
+        "shadow_k": 0.55
+      },
+      "patch": 0.08,
+      "rock": [
+        "#3b4766",
+        "#5a6a8e",
+        "#8896b4"
+      ],
+      "stops": [
+        0.0,
+        0.48,
+        0.66
+      ],
+      "snow": [
+        "#a9b8d6",
+        "#eef2fa"
+      ],
+      "snow_stops": [
+        0.0,
+        0.55
+      ]
+    },
+    "hills": {
+      "shade": {
+        "smooth_m": 120,
+        "shadow_m": 600,
+        "shadow_k": 0.6
+      },
+      "patch": 0.25,
+      "palette": [
+        "#284630",
+        "#3a6238",
+        "#5b8645"
+      ],
+      "stops": [
+        0.0,
+        0.58,
+        0.78
+      ]
+    },
+    "forest": {
+      "foliage": "#5c9a62",
+      "palette": [
+        "#24452e",
+        "#386440",
+        "#5e9049"
+      ],
+      "stops": [
+        0.0,
+        0.62,
+        0.82
+      ]
+    },
+    "shoreline": {
+      "foliage": "#548f5a",
+      "palette": [
+        "#1c3826",
+        "#2c5434",
+        "#4f8240"
+      ],
+      "stops": [
+        0.0,
+        0.62,
+        0.82
+      ]
+    },
+    "framing": {
+      "foliage": "#2d463a",
+      "palette": [
+        "#0f2019",
+        "#1a3326",
+        "#2f5236"
+      ],
+      "stops": [
+        0.0,
+        0.62,
+        0.84
+      ],
+      "trunk": "#2b1d16"
+    },
+    "grass": {
+      "foliage": "#ffffff",
+      "palette": [
+        "#2a401f",
+        "#456828",
+        "#6c8f35"
+      ],
+      "stops": [
+        0.0,
+        0.55,
+        0.85
+      ]
+    },
+    "bank": {
+      "soil": "#372e1f",
+      "moss": "#3f4122"
+    },
+    "rim": {
+      "color": "#d8ad5c",
+      "amount": 0.22,
+      "power": 3.0,
+      "break_scale": 0.5,
+      "break_threshold": 0.55,
+      "azimuth_deg": -80,
+      "min_z": 4.0
+    },
+    "canopy": {
+      "y_range": [
+        640,
+        5400
+      ],
+      "spacing": 40,
+      "spacing_growth": 1.0,
+      "density_scale": 300,
+      "threshold": 0.42,
+      "clearing_scale": 900,
+      "clearing_threshold": 0.47,
+      "min_ground": 2.0,
+      "stand": {
+        "foliage": "#43774a",
+        "width_px": [
+          9,
+          22
+        ],
+        "body_px": [
+          1.5,
+          3.0
+        ],
+        "spire_px": [
+          3.5,
+          7.0
+        ],
+        "spire_gap_px": 3.0
+      },
+      "material": {
+        "foliage": "#43774a",
+        "palette": [
+          "#22432c",
+          "#356140",
+          "#558744"
+        ],
+        "stops": [
+          0.0,
+          0.6,
+          0.82
+        ]
+      }
+    }
+  },
+  "passes": {
+    "emission_sampling": "NONE",
+    "renders": [
+      {
+        "name": "native-320",
+        "size": [
+          320,
+          180
+        ]
+      },
+      {
+        "name": "native-640",
+        "size": [
+          640,
+          360
+        ]
+      },
+      {
+        "name": "ss-1280",
+        "size": [
+          1280,
+          720
+        ],
+        "samples": 16
+      }
+    ]
+  }
+}
