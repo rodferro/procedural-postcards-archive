@@ -1,5 +1,5 @@
 {
-  "_doc": "Expected decoded-pixel hashes (lib/infra.pixel_sha256) for `studio.py verify`, and the 1C regression-check thresholds.",
+  "_doc": "Expected decoded-pixel hashes (lib/infra.pixel_sha256) for `studio.py verify`, and the regression-check thresholds.",
   "_platform": {
     "blender": "5.3.0 (02f0899d78e3)",
     "device": "CPU",
@@ -30,46 +30,62 @@
         "preview-320x180.png": "10c3ee4d3234cf4283ae54b582584ef518a2e0a97df2255e882978aa9195545d",
         "preview-640x360.png": "ad24bb882aa7c8492b479413fca50408fd794aef151d2d99aa56c707c3cac0d7"
       }
+    },
+    "1c": {
+      "recipe": "history/1c-recipe.json",
+      "source_build": "preview-verify-1d-regress-full-approved-preview (finish hashes of the approved 1C F3n output are in expected.json at commit d3ded3f)",
+      "pixels": {
+        "preview-320x180.png": "febb8a20c75bc84c36b47a4c031e80d056ec74190790811ce007853686a3a59a",
+        "preview-640x360.png": "2bf480f62fbe81db4987d33fabacbb660cfade75e93c53bfdd35183741415d81"
+      }
     }
   },
   "approved": {
     "recipe": "recipe.json",
-    "source_build": "finish-1b-final (from passes-1b-p2)",
+    "source_build": "finish-verify-1d-pin (from passes-verify-1d-pin); reviewed as finish-1d-r6b",
     "finish": {
-      "F0-native-320": "22983a96b59ef978af2486c0a7a519ab426e0fbf2c46f5e7a2cb0b462dbffc0e",
-      "F0-native-640": "7b158e82f6dce3f8ac5d12b0038c01b97b165c5c7a0654e57203ada96c4bf2ef",
-      "F0-ss-320": "dbb383c797a9db33e327e6f954c5579e9ead30a41485519f6a0cab233164c357",
-      "F0-ss-640": "c83fb7ee175ad76baec2de18f1976fcc3fab8549d71a43008b4846cea625414f",
-      "F1-native-320": "3fd7ef1697deaa313f75428e176237c5cc13fb19628cf13c8925d2f9ad0f7fc0",
-      "F1-native-640": "c9dc46de225109fc175caa8ccf01f6a95b3f25f99c0a5460a4db77bbbc063a5d",
-      "F1-ss-320": "aef84ce09dfa62d2ab718d7eba4dc19265841a470f5a41a92b96367ef2f3f7de",
-      "F1-ss-640": "51c5e8a2b42645251ee3662705b18c0b13e508a23f8c0c649ee011defa3693cf",
-      "F2-native-320": "763c3e6141318d7a5cc961200160d1f6a1e951a0122d2d5263e937f6110d0cf0",
-      "F2-native-640": "302087beca763e3c99aac4012623688522cd8a85789deaf0783c166d00191b77",
-      "F2-ss-320": "1e00ba16be28fc9428151f0d1796b38f00fa13ff5990b216334b95e41887b9f5",
-      "F2-ss-640": "bf133291b882aae19bcd2364da06b6c19f5b08c04714e3f9f85fd9a91af86aa6",
-      "F3-native-320": "bee8042a32f59c11efc5a41c5c02ff590b4eb0898a6b4300ebc8fc704f19da77",
-      "F3-native-640": "e9dbb208d3fb7f59c3690975766d9b46d6dcf2d5c668bc5457ca8728a8cf3e91",
-      "F3-ss-320": "d7b67416e44cee8d51421f76f0b5ce0e964c3b9270f7169d5ac3a4ac22ad8a05",
-      "F3-ss-640": "b05f17d59bd9ffcc13a12c3083cff978b380a11d507e915bc1e8e20108004aad",
-      "F3n-native-320": "4dddb875783a0704737e65ed56ecbe7cf06f90fb04667575f053a417e868e493",
-      "F3n-native-640": "7e81dfa67b8953ef3d014f703628ef2acd176412143fac34630e1bc0022cbea2",
-      "F3n-ss-320": "6c904218b14faf301ddd7f4278013193de63e700d3183ad5f9dce2535a047979",
-      "F3n-ss-640": "3a66bc20290602de7ded9520394312c4e180b7c9eb3ef4229ee4a79a30bf4506"
+      "F0-native-320": "0f4a9975dfbb9e476ee8e923635a54654587177aabfa1a21f7d833c2801dc4c5",
+      "F0-native-640": "f85785e0d43f1561e021a00546e3906ebcdc12905ee014ced945a588cdf7b48e",
+      "F0-ss-320": "f112fd09500313142d1276f5fe5d379fe64385b842e631e90eda593a504b396d",
+      "F0-ss-640": "3d77b2f722807d285d7efadd9a8834aba068d14537f7ae02dede4e5d6b4799c4",
+      "F1-native-320": "d0d5265a0009205c6d95bd26f1760d429460a6489284017f4dfc44a636738706",
+      "F1-native-640": "edaeb4c947994623ddac08dff059ce2b8ff67dc3bd55219e1c052fb850bc0b49",
+      "F1-ss-320": "b0f1362c8516c3f64cdef8336a7587be324431de76349aef5505ed408a528b97",
+      "F1-ss-640": "1c268b023bd77094df9ce9c136162bf93642bb3b002bc5414055f9e6b89a8870",
+      "F2-native-320": "9570ec64cf1adad11f865e76ab98a2b03326d531340d33fcb6b1b3d30857dd95",
+      "F2-native-640": "981bbca28fbdd78033adf6bcd6fc0456e8d402ce882a1716ec7180f64d0eeb23",
+      "F2-ss-320": "5c051b5115687a35fcf371d6d25cfe9fa41b88492b6fda67acecc6a1a0478da0",
+      "F2-ss-640": "4b92be015acc2779bb6b017cd362ce0deffe835df5fa966aae97f7eec3df8cc7",
+      "F3-native-320": "ca6274fa3fb9962ad0b9800119087b4135c9c6abbccdd789554751ab42b254f4",
+      "F3-native-640": "524c92e507d63d48079e194532ce6849c54e02eacfcd5f66f5bd2b01e27e9309",
+      "F3-ss-320": "392d2616bb923e5c8425561ef9ea00c6840e115ec0d1256c4a19cf2b0f66b1ef",
+      "F3-ss-640": "b136d866f50d41f51b48dac94c3f544ee6beffd7d219233ae062bd67ed83279b",
+      "F3n-1d-native-320": "c0323375190b8083eab3d39e17336855f8a54d44f111b38b8bda2de388c81ffb",
+      "F3n-1d-native-640": "00cffab8cfb6e3df7d3994e54d2b0c18a5572b2716af4005d27c368106a00378",
+      "F3n-1d-ss-320": "082c7828bdbd64f00ebad816bfc02b01cbac425a55edaff52fde2c8b4a14fd28",
+      "F3n-1d-ss-640": "3846bd8683826b9b7c488b4f1f27efe4808674090c25e4866136827cf91c197e",
+      "F3n-native-320": "cebf6086b0fe5c4da3371c4cf545b921af6719e983a734d1780804cbda0fc8c7",
+      "F3n-native-640": "31cf18b170766b4e404ae0f3859228a92867b889a82c506a1a3fe461a6e1bb6c",
+      "F3n-ss-320": "15a0088e4972eb30cc3c588772ef7875db15d58e50ffc609b77294f5196800ca",
+      "F3n-ss-640": "75073a0c9d5d340dd9d5941e055515deb1ed8dba1f73377634d29bcd8c129c95"
     }
   },
   "checks": {
     "effects": {
-      "_doc": "Measured at 1C: accents 12 / 109 / 572 px, streaks 5.1-5.9% of water. Minimums are about half; the streak band catches both disabled and flooded streaks.",
-      "accent_min_px": {
-        "native-320": 6,
-        "native-640": 50,
-        "ss-1280": 280
-      },
+      "_doc": "Measured at 1D: sun glitter 49 / 372 / 1718 px (glint AOV), finishing rim 609 px (F3n-1d ss 640) and 288 px (ss 320), streaks 5.5-6.0% of water. Minimums are about half; the streak band catches both disabled and flooded streaks. (1C checked render-side rim accents; 1D draws the rim in finishing.)",
       "streak_fraction_of_water": [
         0.02,
         0.15
-      ]
+      ],
+      "glint_min_px": {
+        "native-320": 25,
+        "native-640": 180,
+        "ss-1280": 850
+      },
+      "rim_min_px": {
+        "F3n-1d-ss-640": 300,
+        "F3n-1d-ss-320": 140
+      }
     },
     "role_agreement_min": 0.9
   }

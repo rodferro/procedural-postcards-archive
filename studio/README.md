@@ -9,8 +9,10 @@ independent stages:
 Phase 1 recreates the Procedural Postcards mountain lake (seed 1187, a clear summer morning at 07:12) as one still.
 The WebGL project in the parent folder is untouched and serves only as an artistic benchmark.
 
-**Status: Phase 1 complete (milestones 1A to 1C).**
-- **Approved output:** finishing preset F3n on supersampled input, at 640×360 (also supported: F3, and 320×180).
+**Status: Phase 1 complete (milestones 1A to 1D).**
+- **Approved output:** finishing preset F3n-1d on supersampled input, at 640×360 (also supported: 320×180). 1D added
+  sun light (glow, a glitter path on the water, warm sun-facing surfaces), a stepped sky, a thinner bank with stones
+  and grass clumps, and a continuous rim on the near pines.
 - **Milestone states:** kept in `scenes/mountain-lake/history/` and still reproduce pixel for pixel.
 
 | Document | Contents |
@@ -47,9 +49,9 @@ Run these from `studio/`. Each command writes a new, never-overwritten folder un
 .venv/bin/python studio.py passes --build-id lake
 # 2. finish: every preset in scenes/mountain-lake/finish.json, on native and supersampled input, at both sizes
 .venv/bin/python studio.py finish --passes passes-lake --build-id lake           # or: --preset F3n F3
-# 3. export the approved image (defaults: F3n, supersampled, 640x360, x4 enlargement to 2560x1440)
-.venv/bin/python studio.py export --finish finish-lake                           # --preset F3 --res 320 --scale 8 ...
-# 4. check reproduction and regressions (2-3.5 minutes; non-zero exit status on failure)
+# 3. export the approved image (defaults: F3n-1d, supersampled, 640x360, x4 enlargement to 2560x1440)
+.venv/bin/python studio.py export --finish finish-lake                           # --preset F3n --res 320 --scale 8 ...
+# 4. check reproduction and regressions (about 2.5-4 minutes on an idle machine; non-zero exit status on failure)
 .venv/bin/python studio.py verify --build-id lake
 .venv/bin/python -m unittest discover -s tests -t .                              # fast host-side tests, no Blender
 ```
@@ -64,7 +66,7 @@ Other commands:
 .venv/bin/python studio.py preview --recipe scenes/mountain-lake/history/1a2-recipe.json   # a milestone state
 .venv/bin/python studio.py preview --set 'seeds.overrides={"vegetation.shoreline": 42}'   # regenerate one component
 .venv/bin/python studio.py pines --build-id NAME       # pine generator sheets at projected sizes
-.venv/bin/python studio.py compare --no-diag --build finish-NAME:F3n-ss "F3n" --build preview-NAME "raw" --out NAME
+.venv/bin/python studio.py compare --no-diag --build finish-NAME:F3n-1d-ss "F3n-1d" --build preview-NAME "raw" --out NAME
 .venv/bin/python studio.py verify-reference            # re-capture the WebGL reference frame and compare pixels
 ```
 
@@ -97,11 +99,11 @@ A finish folder holds:
 | `studio.py`, `lib/build.py`, `lib/infra.py` | CLI, build folders, manifests, Blender launch |
 | `lib/streams.py`, `lib/roles.py` | Named random streams; semantic roles shared by Blender and finishing |
 | `blender/assets/` | **Asset generators**: `pine` (full and silhouette conifers), `canopy` (stands for distant forest) |
-| `blender/landscape/` | **Landscape generators**: heightfield `terrain` (with the stylised light bake), `bank` with grass, `water` |
-| `blender/environment/` | **Environment systems**: `sky`, `clouds`, `atmosphere` (aerial perspective, stepped or continuous), `style` (authored shading) |
+| `blender/landscape/` | **Landscape generators**: heightfield `terrain` (with the stylised light bake), `bank` with grass, clumps and stones, `water` (with the sun glitter path) |
+| `blender/environment/` | **Environment systems**: `sky`, `clouds`, `atmosphere` (aerial perspective, stepped or continuous, optional sun glow), `style` (authored shading, sun-facing warmth) |
 | `blender/placement/` | `frame` (screen and world conversion), `scatter` (rows and areas with density and clearings) |
 | `blender/run.py`, `runtime.py`, `signature.py`, `passes.py`, `pine_sheet.py` | Blender entry point, Cycles settings, component fingerprints, finishing passes, pine sheets |
 | `lib/finish.py` | Pixel-art finishing from saved passes (NumPy only) and `export` |
 | `lib/verify.py`, `tests/` | Reproduction and regression checks; unit tests |
 | `lib/compare.py`, `lib/reference.py` | Review sheets; capture of the WebGL reference |
-| `scenes/mountain-lake/` | `recipe.json` (approved), `scene.py` (the only code that knows this picture), `finish.json` (presets, export defaults, review crops), `expected.json` (verification hashes and thresholds), `history/` (milestone recipes), `studies/` (the 1A.2 study recipe), `reference/` (WebGL frame and capture metadata) |
+| `scenes/mountain-lake/` | `recipe.json` (approved), `scene.py` (the only code that knows this picture), `finish.json` (presets, export defaults, review crops), `expected.json` (verification hashes and thresholds), `history/` (milestone recipes, 1A to 1C), `studies/` (the 1A.2 study recipe), `reference/` (WebGL frame and capture metadata) |

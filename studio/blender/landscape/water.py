@@ -24,6 +24,7 @@ DEFAULTS = {
     "streak_width": 2.5,       # streak length relative to band_width
     "streak_threshold": None,  # streak where the streak noise (which spans roughly 0.3..0.7) exceeds this; when
                                # None, 1 - streak_cover is used, which in practice is above the noise's range (1A.1)
+    "glitter": None,           # 1D: sun glitter path, see _glitter
 }
 
 
@@ -41,7 +42,10 @@ def build(params, rng, col, component):
             n.new("ShaderNodeOutputAOV", {"Value": streak}, aov_name="streak")
         bsdf = n.new("ShaderNodeBsdfPrincipled", {"Base Color": util.rgba(p["color"]), "Roughness": p["roughness"],
                                                    "IOR": 1.333, "Normal": normal})
-        n.put(bsdf.outputs[0], n.new("ShaderNodeOutputMaterial").inputs["Surface"])
+        surface = bsdf.outputs[0]
+        if p["glitter"]:
+            surface = _glitter(n, p, rng, surface)
+        n.put(surface, n.new("ShaderNodeOutputMaterial").inputs["Surface"])
         me.materials.append(m)
         return util.obj("water", me, col, component, "water")
     tc = n.new("ShaderNodeTexCoord")
@@ -89,3 +93,44 @@ def _band_normal(n, p, rng):
     sy = n.math("ADD", n.math("MULTIPLY", ripple, 2 * p["band_tilt"]), n.math("MULTIPLY", streak, p["streak_tilt"]))
     vec = n.new("ShaderNodeCombineXYZ", {0: n.math("MULTIPLY", ripple, 0.2 * p["band_tilt"]), 1: sy, 2: 1.0})
     return n.new("ShaderNodeVectorMath", {0: vec.outputs[0]}, operation="NORMALIZE").outputs[0], streak
+
+
+def _glitter(n, p, rng, surface):
+    """Sun glitter: flat-coloured sparkle dashes in a path below the sun, narrow at the horizon and widening toward the
+    viewer, densest along its centre line and fading with depth below the horizon. Two authored tones (bright core,
+    warm edge) replace the reflection where a sparkle fires; the mask goes to the "glint" AOV so finishing keeps
+    the sparkles. `glitter`: {"sun_vector", "color", "edge_color", "width", "widen", "fade", "rows", "stretch",
+    "threshold": [centre, edge], "core"}. Widths are in tangent units of the view angle (screen x * 1.2 here)."""
+    from .. import util, noise
+    g = p["glitter"]
+    sv = g["sun_vector"]
+    geo = n.new("ShaderNodeNewGeometry")
+    view = n.new("ShaderNodeSeparateXYZ", {0: n.new("ShaderNodeVectorMath", {0: geo.outputs["Incoming"], "Scale": -1.0},
+                                                    operation="SCALE").outputs[0]})
+    vy = n.math("MAXIMUM", view.outputs["Y"], 1e-4)
+    az = n.math("DIVIDE", view.outputs["X"], vy)                       # tan of the view azimuth
+    dep = n.math("DIVIDE", n.math("MULTIPLY", view.outputs["Z"], -1.0), vy)   # tan of the depression angle
+    du = n.math("ABSOLUTE", n.math("SUBTRACT", az, sv[0] / sv[1]))
+    w = n.math("ADD", g["width"], n.math("MULTIPLY", dep, g["widen"]))
+    core = n.math("MAXIMUM", n.math("SUBTRACT", 1.0, n.math("DIVIDE", du, w)), 0.0)
+    fade = n.math("MAXIMUM", n.math("SUBTRACT", 1.0, n.math("DIVIDE", dep, g["fade"])), 0.0)
+    k = n.math("MULTIPLY", core, fade)
+    pos = n.new("ShaderNodeSeparateXYZ", {0: geo.outputs["Position"]})
+    y = n.math("MAXIMUM", pos.outputs["Y"], 1.0)
+    off = [float(o) for o in rng.uniform(-100, 100, 2)]
+    vec = n.new("ShaderNodeCombineXYZ", {0: n.math("ADD", n.math("MULTIPLY", n.math("DIVIDE", pos.outputs["X"], y), g["rows"] / g["stretch"]), off[0]),
+                                         1: n.math("ADD", n.math("MULTIPLY", n.math("DIVIDE", 1.0, n.math("POWER", y, p["band_perspective"])), g["rows"]), off[1]),
+                                         2: 0.0})
+    nz = n.new("ShaderNodeTexNoise", {"Vector": vec.outputs[0], "Scale": 1.0, "Detail": 1.0, "Roughness": 0.5},
+               noise_dimensions="3D").outputs["Fac"]
+    t_c, t_e = (noise.check_threshold(t, "water.glitter.threshold") for t in g["threshold"])
+    thr = n.math("SUBTRACT", t_e, n.math("MULTIPLY", k, t_e - t_c))   # lower threshold (denser) toward the centre
+    on = n.math("MULTIPLY", n.math("GREATER_THAN", nz, thr), n.math("GREATER_THAN", k, 0.0))
+    bright = n.math("MULTIPLY", on, n.math("GREATER_THAN", k, g.get("core", 0.45)))
+    edge = n.new("ShaderNodeEmission", {"Color": util.rgba(g["edge_color"]), "Strength": 1.0}).outputs[0]
+    hot = n.new("ShaderNodeEmission", {"Color": util.rgba(g["color"]), "Strength": 1.0}).outputs[0]
+    s1 = n.new("ShaderNodeMixShader", {0: on, 1: surface, 2: edge}).outputs[0]
+    s2 = n.new("ShaderNodeMixShader", {0: bright, 1: s1, 2: hot}).outputs[0]
+    if util.AOVS:
+        n.new("ShaderNodeOutputAOV", {"Value": on}, aov_name="glint")
+    return s2

@@ -1,6 +1,6 @@
 {
   "scene": "mountain-lake",
-  "title": "Mountain lake, summer morning (approved Phase 1 state: 1A.2 plus 1B material adjustments)",
+  "title": "Mountain lake, summer morning (approved 1D state: 1C plus sun light, sky, bank and rim)",
   "reference": "reference/capture.json",
   "seeds": {
     "scene": 1187,
@@ -19,27 +19,29 @@
     "clip_end": 80000
   },
   "sky": {
-    "zenith": "#3570d2",
-    "horizon": "#86b8ef",
+    "zenith": "#2a5ec6",
+    "horizon": "#8dbcef",
     "gradient_height": 0.5,
     "gradient_power": 0.6,
-    "glow": "#ffd7ae",
-    "glow_strength": 0.2,
+    "glow": "#cfe4ff",
+    "glow_strength": 0.22,
     "glow_tightness": 20.0,
     "disc": "#fff4d8",
     "disc_deg": 1.6,
     "fill": 0.7,
-    "sun_azimuth_deg": -27.0,
-    "sun_elevation_deg": 5.0,
+    "sun_azimuth_deg": -15.5,
+    "sun_elevation_deg": 9.5,
     "sun_color": "#ffc48a",
     "sun_strength": 4.6,
     "sun_angle_deg": 0.8,
     "horizon_glow": {
-      "color": "#ffc996",
-      "strength": 0.5,
-      "height": 0.045,
-      "spread": 5.0
-    }
+      "color": "#ffc48e",
+      "strength": 0.6,
+      "height": 0.06,
+      "spread": 4.0
+    },
+    "halos": [],
+    "sun_glossy": false
   },
   "atmosphere": {
     "color": "#8db0c8",
@@ -190,11 +192,25 @@
     "streak_cover": 0.18,
     "ripple_steps": 3,
     "streak_width": 14,
-    "streak_threshold": 0.63
+    "streak_threshold": 0.63,
+    "glitter": {
+      "color": "#fff1c8",
+      "edge_color": "#e9bd78",
+      "width": 0.014,
+      "widen": 0.4,
+      "fade": 0.2,
+      "rows": 700,
+      "stretch": 10.0,
+      "threshold": [
+        0.53,
+        0.66
+      ],
+      "core": 0.55
+    }
   },
   "bank": {
     "y_back": 18.0,
-    "edge_y": 34.0,
+    "edge_y": 31.0,
     "top_z": 1.0,
     "soil": "#4a3e22",
     "grass": "#5f8f38",
@@ -218,7 +234,36 @@
       "band": 3.0,
       "fill": 30
     },
-    "specular": 0.0
+    "specular": 0.0,
+    "clumps": {
+      "per_m": 2.5,
+      "blades": [
+        5,
+        10
+      ],
+      "spread": 0.1,
+      "height": [
+        0.15,
+        0.4
+      ],
+      "depth": [
+        2.5,
+        6.5
+      ]
+    },
+    "stones": {
+      "per_m": 0.5,
+      "size": [
+        0.3,
+        1.0
+      ],
+      "depth": [
+        -0.4,
+        5.0
+      ],
+      "squash": 0.7,
+      "jitter": 0.18
+    }
   },
   "vegetation": {
     "material": {
@@ -417,7 +462,13 @@
           16500,
           0.6
         ]
-      ]
+      ],
+      "sun_glow": {
+        "color": "#f0d2a8",
+        "amount": 0.1,
+        "near_deg": 15,
+        "steps": 2
+      }
     },
     "far_range": {
       "shade": {
@@ -520,15 +571,6 @@
       "soil": "#372e1f",
       "moss": "#3f4122"
     },
-    "rim": {
-      "color": "#d8ad5c",
-      "amount": 0.22,
-      "power": 3.0,
-      "break_scale": 0.5,
-      "break_threshold": 0.55,
-      "azimuth_deg": -80,
-      "min_z": 4.0
-    },
     "canopy": {
       "y_range": [
         640,
@@ -570,6 +612,40 @@
           0.82
         ]
       }
+    },
+    "sun_warm": {
+      "color": "#d9a865",
+      "from": 0.6,
+      "near_deg": 30,
+      "steps": 3,
+      "base": 0.0,
+      "amounts": {
+        "far_range": [
+          0.22,
+          0.45
+        ],
+        "hills": [
+          0.1,
+          0.55
+        ],
+        "forest": 0.15,
+        "shoreline": 0.25,
+        "grass": 0.2,
+        "stones": 0.25
+      }
+    },
+    "stones": {
+      "foliage": "#ffffff",
+      "palette": [
+        "#2f2c27",
+        "#4c463b",
+        "#6f6857"
+      ],
+      "stops": [
+        0.0,
+        0.62,
+        0.86
+      ]
     }
   },
   "passes": {

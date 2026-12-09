@@ -20,14 +20,23 @@ Steps, in order (a preset turns each on or off):
              with its most frequent colours, so it lands on the authored tones); accents are protected.
   continuous sky and water get their own small palettes (deterministic k-means); optional ordered dither only
              within `dither_width` of the midpoint between two palette colours, so it appears in transitions only.
+  edge_warp  1D, after `continuous`: sky and cloud colour edges are displaced by a small integer offset field (value
+             noise, quantised), so long smooth contours break into stepped, clustered pixel edges; flat interiors
+             are unchanged and a clear zone around the sun keeps the disc whole.
+  sun_halo   1D, after `edge_warp`: a small stepped halo of authored rings (cream core, then lighter sky blues) on
+             sky pixels around the sun, only where a ring is lighter than the pixel, with noise-jittered edges.
   cleanup    isolated single pixels inside flat regions, horizontal water singletons, and a bank majority filter.
+  rim        1D, last: a continuous screen-space rim on the near pines. A pine pixel whose neighbour one step toward
+             the sun (8 directions) is not pine takes an authored rim tone, by distance from the sun. Needs the sun's
+             screen position from the passes manifest (1D builds record it).
+Glints (the water glitter AOV, 1D) are merged into the accent mask, so they are protected like the rim accents.
 """
 import json, time
 import numpy as np
 from PIL import Image
 
 from .roles import ROLES
-FLAT = [1, 2, 3, 4, 5, 7, 8, 9]
+FLAT = [1, 2, 3, 4, 5, 7, 8, 9, 10]
 BAYER = np.array([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], float).reshape(4, 4)
 
 
@@ -105,7 +114,7 @@ def reduce(img, role, accent, f, accent_cover=0.2, continuous=(0, 6)):
     h, w = H // f, W // f
     blk = lambda a: a[:h * f, :w * f].reshape(h, f, w, f, *a.shape[2:]).swapaxes(1, 2).reshape(h * w, f * f, *a.shape[2:])
     c, r, acc, rgb = blk(codes(img)), blk(role.astype(np.int64)), blk(accent), blk(img.astype(float))
-    counts = np.stack([(r == k).sum(1) for k in range(10)], 1)
+    counts = np.stack([(r == k).sum(1) for k in range(len(ROLES))], 1)
     maj = counts.argmax(1)
     inrole = r == maj[:, None]
     out = _mode(c, inrole)
@@ -293,13 +302,96 @@ def cleanup(img, role, protect, c):
     return out, stats
 
 
+def edge_warp(img, role, w, scale, sun=None):
+    from blender import noise as vn     # pure NumPy value noise, shared with the generators
+    roles = [ROLES[r] for r in w.get("roles", ["sky", "cloud"])]
+    H, W = role.shape
+    yy, xx = np.mgrid[0:H, 0:W].astype(float)
+    s_ = w["scale_px"] * scale            # feature size of the offset field, in output pixels
+    amp = max(1, round(w["amp"] * scale))
+    off = []
+    for k in (0, 1):
+        f = vn.value2(xx / s_, yy / (s_ * w.get("aspect", 1.0)), w.get("seed", 0) + 977 * k)
+        off.append(np.clip(np.rint((f * 2 - 1) * amp * w.get("gain", 1.6)), -amp, amp).astype(int))
+    sy, sx = np.clip(yy.astype(int) + off[0], 0, H - 1), np.clip(xx.astype(int) + off[1], 0, W - 1)
+    m = np.isin(role, roles) & np.isin(role[sy, sx], roles)
+    if sun is not None and w.get("sun_clear"):
+        cx, cy = sun[0] * W, (1 - sun[1]) * H
+        r = w["sun_clear"] * H
+        m &= np.hypot(xx - cx, yy - cy) > r
+        m &= np.hypot(sx - cx, sy - cy) > r
+    out = img.copy()
+    out[m] = img[sy[m], sx[m]]
+    return out, int((out != img).any(-1).sum())
+
+
+def sun_halo(img, role, h, scale, sun):
+    """1D: a small stepped halo around the sun disc. Rings (outermost first) of authored colours, a cream core then
+    lighter sky blues, applied to the halo's roles only where the ring colour is lighter than the pixel (OKLab L),
+    so the disc and anything brighter stay. Ring edges use a quantised value-noise offset field, like `edge_warp`."""
+    from blender import noise as vn
+    H, W = role.shape
+    yy, xx = np.mgrid[0:H, 0:W].astype(float)
+    s_ = h.get("scale_px", 3) * scale
+    amp = h.get("jitter", 1.5) * scale
+    off = [np.rint((vn.value2(xx / s_, yy / s_, h.get("seed", 0) + 977 * k) * 2 - 1) * amp) for k in (0, 1)]
+    cx, cy = sun[0] * W, (1 - sun[1]) * H
+    d = np.hypot(xx + off[1] - cx, yy + off[0] - cy) / H
+    m = np.isin(role, [ROLES[r] for r in h.get("roles", ["sky"])])
+    L = oklab(img.astype(float) / 255)[..., 0]
+    hexrgb = lambda c: np.array([int(c[i:i + 2], 16) for i in (1, 3, 5)], np.uint8)
+    out = img.copy()
+    for ring in h["rings"]:   # outermost first; inner rings overwrite
+        c = hexrgb(ring["color"])
+        cl = oklab(c[None].astype(float) / 255)[0, 0]
+        sel = m & (d <= ring["r"]) & (L < cl)
+        out[sel] = c
+    return out, int((out != img).any(-1).sum())
+
+
+def rim(img, role, r, sun):
+    H, W = role.shape
+    yy, xx = np.mgrid[0:H, 0:W]
+    cx, cy = sun[0] * W, (1 - sun[1]) * H
+    dx, dy = cx - xx, cy - yy
+    d = np.hypot(dx, dy)
+    k = r.get("diagonal", 0.38)
+    stx = np.where(np.abs(dx) > k * d, np.sign(dx), 0).astype(int)
+    sty = np.where(np.abs(dy) > k * d, np.sign(dy), 0).astype(int)
+    pine = np.isin(role, [ROLES["tree_near"], ROLES["trunk"]])
+    edge = np.zeros_like(pine)
+    for i in range(1, r.get("width", 1) + 1):
+        ny, nx = yy + i * sty, xx + i * stx
+        inside = (ny >= 0) & (ny < H) & (nx >= 0) & (nx < W)
+        nb = pine[np.clip(ny, 0, H - 1), np.clip(nx, 0, W - 1)]
+        edge |= inside & ~nb
+    edge &= (role == ROLES["tree_near"]) & (yy < H * (1 - r.get("min_y", 0.0)))
+    dist = d / H
+    hexrgb = lambda c: np.array([int(c[i:i + 2], 16) for i in (1, 3, 5)], np.uint8)
+    # branch tips: rim pixels that are also open above take the brighter `tip_colors` (light catching the tips)
+    tip = edge & (yy > 0) & ~pine[np.clip(yy - 1, 0, H - 1), xx] if r.get("tip_colors") else np.zeros_like(edge)
+    out = img.copy()
+    n = 0
+    for i, upto in enumerate(r["reach"]):   # tones by distance from the sun, in screen heights
+        sel = edge & (dist <= upto)
+        out[sel & ~tip] = hexrgb(r["colors"][i])
+        if r.get("tip_colors"):
+            out[sel & tip] = hexrgb(r["tip_colors"][i])
+        n += int(sel.sum())
+        edge &= ~sel
+    return out, n
+
+
 # --- driver ---------------------------------------------------------------------------------------------------
 def load(passes_dir, name):
     d = np.load(passes_dir / f"{name}.npz")
-    return u8(to_display(d["combined"])), d["role"], d["accent"]
+    acc = d["accent"]
+    if "glint" in d.files:   # 1D: sun glitter sparkles are protected like accents (zero in earlier scenes)
+        acc = np.maximum(acc, d["glint"])
+    return u8(to_display(d["combined"])), d["role"], acc
 
 
-def finish(passes_dir, preset, res, source, cache, tg):
+def finish(passes_dir, preset, res, source, cache, tg, sun=None):
     name, f = tg[res][source]
     if name not in cache:
         cache[name] = load(passes_dir, name)
@@ -324,12 +416,21 @@ def finish(passes_dir, preset, res, source, cache, tg):
         img = snap(img, role, protect, cache[key])
     for rname, q in (preset.get("continuous") or {}).items():
         img = quantize_role(img, role, ROLES[rname], q["colors"], q.get("dither_width", 0.0), q.get("keep_err", 0.0))
+    if preset.get("edge_warp"):
+        img, info["edge_warp_px"] = edge_warp(img, role, preset["edge_warp"], res / 320, sun)
+    if preset.get("sun_halo") and sun is not None:
+        img, info["sun_halo_px"] = sun_halo(img, role, preset["sun_halo"], res / 320, sun)
     if preset.get("cleanup"):
         img, st = cleanup(img, role, protect, preset["cleanup"])
         info.update(st)
     if preset.get("accent_colors") and protect.any():   # protected accents: their own small palette
         img = img.copy()
         img[protect] = u8(from_oklab(small_palette(oklab(img[protect].astype(float) / 255), preset["accent_colors"])))
+    if preset.get("rim"):
+        if sun is None:   # passes built before 1D don't record the sun's screen position
+            info["rim_skipped"] = "no sun_screen in the passes manifest"
+        else:
+            img, info["rim_px"] = rim(img, role, preset["rim"], sun)
     return img, info
 
 
@@ -347,7 +448,9 @@ def run(a):
         node[ks[-1]] = json.loads(v)
     out = new_build(scene, f"finish-{a.build_id}" if a.build_id else None)
     names = a.preset or [k for k in presets if not k.startswith("_")]
-    tg = targets(json.loads((BUILDS / scene / a.passes / "manifest.json").read_text())["renders"])
+    pman = json.loads((BUILDS / scene / a.passes / "manifest.json").read_text())
+    tg = targets(pman["renders"])
+    sun = pman.get("sun_screen")
     record = {"schema": 1, "started_utc": utc_now(), "passes_build": a.passes,
               "passes_manifest_sha256": sha256(BUILDS / scene / a.passes / "manifest.json"),
               "inputs": {p.name: sha256(p) for p in sorted(passes_dir.glob("*.npz"))},
@@ -359,7 +462,7 @@ def run(a):
         for res in sorted(tg):
             for source in sorted(tg[res]):
                 t = time.perf_counter()
-                img, info = finish(passes_dir, presets[n], res, source, cache, tg)
+                img, info = finish(passes_dir, presets[n], res, source, cache, tg, sun)
                 tag = f"{n}-{source}-{res}"
                 Image.fromarray(img).save(out / f"final/{tag}.png")
                 k = 1280 // img.shape[1]

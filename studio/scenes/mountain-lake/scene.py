@@ -28,13 +28,25 @@ def build(scene, r):
     info = {"seeds": seeds, "stats": {}}
 
     info["sun"] = sky.build(r["sky"], env, "environment.sky")
+    sv = info["sun"]["sun_vector"]
+    # where the sun sits on screen (0..1 from the bottom-left): finishing aims screen-space effects with it
+    info["sun_screen"] = [round(0.5 + (sv[0] / sv[1]) / frame.k, 5), round(frame.h0 + (sv[2] / sv[1]) / frame.kh, 5)]
     clouds.build(r["clouds"], frame, rng["environment.clouds"], env, "environment.clouds")
-    water.build(r["water"], rng["landscape.water"], land, "landscape.water")
+    wp = r["water"]
+    if wp.get("glitter"):
+        wp = {**wp, "glitter": {**wp["glitter"], "sun_vector": sv}}
+    water.build(wp, rng["landscape.water"], land, "landscape.water")
     haze = r["atmosphere"]
     st = r.get("style")    # 1A.2 stylised shading study; without it the scene is built exactly as in 1A.1
+    warm = lambda key: None
     if st:
         style.check_mode(st["mode"])
         haze = {**haze, **st.get("atmosphere", {})}
+        if haze.get("sun_glow"):
+            haze["sun_glow"] = {**haze["sun_glow"], "sun_vector": sv}
+        if st.get("sun_warm"):   # 1D: lit tones warm up near the sun, per surface
+            sw = {**st["sun_warm"], "sun_vector": sv}
+            warm = lambda key: (sw, sw["amounts"][key]) if sw["amounts"].get(key) else None
 
     # far range: rock and snow by altitude and slope, patchy two-tone rock, aerial perspective
     lk = r["terrain"]["far_range_look"]
@@ -55,7 +67,10 @@ def build(scene, r):
         far_params = {**far_params, "shade": {"light": st["light"], **sf["shade"]}}
         v = n.math("ADD", style.terrain_light(n),
                    n.math("MULTIPLY", n.math("SUBTRACT", patches.outputs["Fac"], 0.5), sf.get("patch", 0.1)))
-        col = n.mix_rgb(snow, style.tones(n, v, sf["rock"], sf["stops"]), style.tones(n, v, sf["snow"], sf["snow_stops"]))
+        rock_col = style.tones(n, v, sf["rock"], sf["stops"])
+        if warm("far_range"):   # rock only: the snowcap keeps its cool white
+            rock_col = style.sun_warm(n, rock_col, v, *warm("far_range"))
+        col = n.mix_rgb(snow, rock_col, style.tones(n, v, sf["snow"], sf["snow_stops"]))
         shader = style.emit(n, col)
     else:
         shader = n.new("ShaderNodeBsdfPrincipled", {"Base Color": col, "Roughness": 1.0, "Specular IOR Level": 0.1}).outputs[0]
@@ -80,7 +95,10 @@ def build(scene, r):
         hill_params = {**hill_params, "shade": {"light": st["light"], **sh_["shade"]}}
         v = n.math("ADD", style.terrain_light(n),
                    n.math("MULTIPLY", n.math("SUBTRACT", pt.outputs["Fac"], 0.5), sh_.get("patch", 0.2)))
-        shader = style.emit(n, style.tones(n, v, sh_["palette"], sh_["stops"]))
+        col = style.tones(n, v, sh_["palette"], sh_["stops"])
+        if warm("hills"):
+            col = style.sun_warm(n, col, v, *warm("hills"))
+        shader = style.emit(n, col)
     else:
         shader = n.new("ShaderNodeBsdfPrincipled", {"Base Color": col, "Roughness": 1.0, "Specular IOR Level": 0.1}).outputs[0]
     atmosphere.apply(n, shader, n.new("ShaderNodeOutputMaterial"), haze)
@@ -101,8 +119,11 @@ def build(scene, r):
         if "moss" in b:
             soil = n.mix_rgb(n.math("GREATER_THAN", pt.outputs["Fac"], 0.5), soil, util.rgba(sb["moss"]))
         n.put(style.emit(n, soil), n.new("ShaderNodeOutputMaterial").inputs["Surface"])
-        grm, n, shader, out = style.foliage_material("grass", st["grass"], st["light"])
+        grm, n, shader, out = style.foliage_material("grass", st["grass"], st["light"], warm=warm("grass"))
         n.put(shader, out.inputs["Surface"])
+        if st.get("stones"):
+            stm, n, shader, out = style.foliage_material("stones", st["stones"], st["light"], warm=warm("stones"))
+            n.put(shader, out.inputs["Surface"])
     else:
         bsdf = n.new("ShaderNodeBsdfPrincipled", {"Base Color": soil, "Roughness": 1.0,
                                                    "Specular IOR Level": b.get("specular", 0.5)})
@@ -115,12 +136,13 @@ def build(scene, r):
         mix = n.new("ShaderNodeMixShader", {0: 0.3, 1: bsdf.outputs[0], 2: tl.outputs[0]})  # backlit blades glow
         n.put(mix.outputs[0], n.new("ShaderNodeOutputMaterial").inputs["Surface"])
     bank_params = {k: v for k, v in b.items() if k not in ("soil", "grass", "moss")}
-    _, grass_obj, stats = bank.build(bank_params, rng["landscape.bank"], land, "landscape.bank", gm, grm)
+    _, grass_obj, stats = bank.build(bank_params, rng["landscape.bank"], land, "landscape.bank", gm, grm,
+                                     stm if st and st.get("stones") else None)
     info["stats"]["bank"] = stats
 
     # one pine material for every tree; haze comes from distance, so near and far trees share it
     if st:
-        pm, n, shader, out = style.foliage_material("pine", st["shoreline"], st["light"])
+        pm, n, shader, out = style.foliage_material("pine", st["shoreline"], st["light"], warm=warm("shoreline"))
     else:
         pm, n, shader, out = pine.material("pine")
     atmosphere.apply(n, shader, out, haze)
@@ -157,12 +179,12 @@ def build(scene, r):
     info["stats"]["shoreline_trees"] = count
 
     if st and st.get("canopy"):   # distant forest as canopy stands instead of individual trees
-        fm, n, shader, out = style.foliage_material("canopy", st["canopy"]["material"], st["light"])
+        fm, n, shader, out = style.foliage_material("canopy", st["canopy"]["material"], st["light"], warm=warm("forest"))
         atmosphere.apply(n, shader, out, haze)
         info["stats"]["canopy"] = _canopy(st["canopy"], rng["vegetation.forest"], frame, hill_z, fm, veg)
     elif r["vegetation"].get("forest"):
         if st:
-            fm, n, shader, out = style.foliage_material("forest", st["forest"], st["light"])
+            fm, n, shader, out = style.foliage_material("forest", st["forest"], st["light"], warm=warm("forest"))
         else:
             fm, n, shader, out = pine.material("forest", translucency=0.0)   # thousands of tiny trees: plain and cheap
         atmosphere.apply(n, shader, out, haze)

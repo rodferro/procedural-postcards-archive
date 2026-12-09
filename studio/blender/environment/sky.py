@@ -14,6 +14,8 @@ DEFAULTS = {
     "sun_azimuth_deg": -25.6, "sun_elevation_deg": 5.2, "sun_color": "#ffd9ae", "sun_strength": 3.0,
     "sun_angle_deg": 0.8,
     "horizon_glow": None,   # {"color", "strength", "height", "spread"}: warm band low on the sun's side
+    "halos": [],            # 1D: extra glows around the sun [{"color", "strength", "tightness"}], wider or tighter
+    "sun_glossy": True,     # 1D sets False: the lamp's smooth specular column on the water gives way to the glitter
 }
 
 
@@ -34,6 +36,9 @@ def build(params, col, component):
     glow = n.math("EXPONENT", n.math("MULTIPLY", n.math("SUBTRACT", 1.0, dot), -p["glow_tightness"]))
     glow = n.math("MULTIPLY", glow, p["glow_strength"])
     c = n.mix_rgb(glow, c, util.rgba(p["glow"]), blend="ADD")
+    for h in p["halos"]:
+        k = n.math("EXPONENT", n.math("MULTIPLY", n.math("SUBTRACT", 1.0, dot), -h["tightness"]))
+        c = n.mix_rgb(n.math("MULTIPLY", k, h["strength"]), c, util.rgba(h["color"]))
     hg = p["horizon_glow"]
     if hg:
         # low band over the horizon, strongest toward the sun's azimuth and fading around the sky
@@ -62,6 +67,8 @@ def build(params, col, component):
     o = bpy.data.objects.new("sun", sun)
     o.rotation_euler = util.look_dir_euler([-v for v in sv])
     o["studio_component"] = component
+    if not p["sun_glossy"]:
+        o.visible_glossy = False
     col.objects.link(o)
     return {"sun_vector": sv}
 

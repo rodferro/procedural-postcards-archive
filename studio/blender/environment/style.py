@@ -38,7 +38,22 @@ def normal_light(n, light, normal=None):
     return n.math("ADD", n.math("MULTIPLY", d, 0.5), 0.5)
 
 
-def foliage_material(name, s, light, rim=None):
+def sun_warm(n, col, value, w, amount):
+    """1D: warm the lit tones of a surface near the sun. `w`: {"color", "from" (light value from which a tone counts as
+    lit), "near_deg", "steps", "base" (share of the warmth that applies anywhere in view), "sun_vector"}; `amount`
+    is this surface's strength. Flat steps of sun proximity keep the result banded."""
+    from .atmosphere import sun_proximity
+    frm = w["from"]
+    if isinstance(amount, (list, tuple)):   # [amount, from]: a per-surface lit threshold
+        amount, frm = amount
+    p = sun_proximity(n, w["sun_vector"], w["near_deg"], w.get("steps", 2))
+    base = w.get("base", 0.0)
+    k = n.math("MULTIPLY", n.math("ADD", base, n.math("MULTIPLY", p, 1 - base)), amount)
+    k = n.math("MULTIPLY", k, n.math("GREATER_THAN", value, frm))
+    return n.mix_rgb(k, col, util.rgba(w["color"]))
+
+
+def foliage_material(name, s, light, rim=None, warm=None):
     """Trees and canopies: tone = normal light, darkened by the vertex colour (inner shade, per-tree tint), through
     the palette. Trunks (vertex colours redder than green) get their own flat tone. Optional `rim`: a stepped,
     broken highlight on the sun-side edge ({"color", "amount", "power", "break_scale", "break_cover", "sun_vector"})."""
@@ -51,6 +66,8 @@ def foliage_material(name, s, light, rim=None):
                  n.math("MULTIPLY", n.math("MINIMUM", lum, 1.5), s.get("w_color", 0.3)))
     val = n.math("ADD", val, s.get("bias", 0.0))
     col = tones(n, val, s["palette"], s["stops"])
+    if warm:   # (w, amount): sun-facing warmth (1D)
+        col = sun_warm(n, col, val, *warm)
     if rim:
         sx, sy = rim["sun_vector"][0], rim["sun_vector"][1]
         if "azimuth_deg" in rim:   # 1B: the rim's side direction, set apart from the (backlit) sun's

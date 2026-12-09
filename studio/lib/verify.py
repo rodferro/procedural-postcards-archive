@@ -3,8 +3,8 @@
 1. Baselines: rebuild each historical milestone recipe and compare decoded-pixel hashes with expected.json.
 2. Approved output: build the passes from recipe.json, finish every preset, compare the finished images' pixel hashes.
 3. Checks on the approved passes and finish:
-   - effects: the rim accents and water streaks are present (custom AOV coverage within expected.json ranges), so a
-     threshold change cannot silently disable them;
+   - effects: the water streaks and sun glitter are present (custom AOV coverage within expected.json ranges) and the
+     finishing rim is drawn (rim_px of the rim presets), so a threshold change cannot silently disable them;
    - geometry: a preview build and the passes build of recipe.json have identical geometry and placement for every
      component, and each native render's role mask agrees with the supersampled render's, reduced to its size;
    - palette locality: the finishing grade changes only pixels in its green hue window (and the framing-pine role).
@@ -71,13 +71,20 @@ def run(a):
         role, acc, st = d["role"], d["accent"], d["streak"]
         water = role == finish.ROLES["water"]
         acc_px = int((acc > 0.5).sum())
+        glint_px = int((d["glint"] > 0.5).sum()) if "glint" in d.files else 0
         streak = float((st[water] > 0.5).mean()) if water.any() else 0.0
-        ck[f"effects/{name}"] = {"accent_px": acc_px, "streak_fraction_of_water": round(streak, 4)}
-        if acc_px < ef["accent_min_px"][name]:
-            fail(f"{name}: rim accents missing ({acc_px} px < {ef['accent_min_px'][name]})")
+        ck[f"effects/{name}"] = {"accent_px": acc_px, "glint_px": glint_px, "streak_fraction_of_water": round(streak, 4)}
+        for key, got, what in (("accent_min_px", acc_px, "rim accents"), ("glint_min_px", glint_px, "sun glitter")):
+            if key in ef and got < ef[key][name]:
+                fail(f"{name}: {what} missing ({got} px < {ef[key][name]})")
         lo, hi = ef["streak_fraction_of_water"]
         if not lo <= streak <= hi:
             fail(f"{name}: water streak coverage {streak:.4f} outside {lo}..{hi}")
+    for tag, lo in ef.get("rim_min_px", {}).items():   # 1D: the near-pine rim is drawn in finishing
+        got = frec["outputs"].get(tag, {}).get("rim_px", 0)
+        ck[f"effects/rim/{tag}"] = got
+        if got < lo:
+            fail(f"{tag}: finishing rim missing ({got} px < {lo})")
 
     # geometry: preview and passes builds agree; native role masks agree with the reduced supersampled ones
     t = time.perf_counter()

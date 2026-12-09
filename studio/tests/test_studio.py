@@ -27,9 +27,11 @@ class Thresholds(unittest.TestCase):
         self.assertEqual(len(noise.WARNINGS), n + 1)
 
     def test_approved_recipe_thresholds_in_range(self):
-        r = json.loads((SCENE / "recipe.json").read_text())
-        noise.check_threshold(r["style"]["rim"]["break_threshold"], "rim")
-        noise.check_threshold(r["water"]["streak_threshold"], "streak")
+        for path in (SCENE / "recipe.json", SCENE / "history/1c-recipe.json"):
+            r = json.loads(path.read_text())
+            if "rim" in r["style"]:   # the render-side rim (1B/1C); from 1D the rim is drawn in finishing
+                noise.check_threshold(r["style"]["rim"]["break_threshold"], "rim")
+            noise.check_threshold(r["water"]["streak_threshold"], "streak")
 
 
 class Streams(unittest.TestCase):
@@ -117,7 +119,8 @@ class Config(unittest.TestCase):
         self.assertEqual(tg[640], {"native": ("native-640", 1), "ss": ("ss-1280", 2)})
 
     def test_presets_use_known_steps(self):
-        known = {"reduce", "legacy", "grade", "snap", "continuous", "cleanup", "accent_colors", "protect_accent"}
+        known = {"reduce", "legacy", "grade", "snap", "continuous", "cleanup", "accent_colors", "protect_accent",
+                 "edge_warp", "sun_halo", "rim"}
         f = json.loads((SCENE / "finish.json").read_text())
         for name, p in f.items():
             if not name.startswith("_"):
@@ -129,6 +132,49 @@ class Config(unittest.TestCase):
         for path in sorted((SCENE / "history").glob("*.json")) + [SCENE / "recipe.json"]:
             r = json.loads(path.read_text())
             self.assertEqual(r["seeds"]["scene"], 1187, path.name)
+
+
+class Study1D(unittest.TestCase):
+    def test_edge_warp_keeps_interiors_and_other_roles(self):
+        H, W = 40, 60
+        role = np.zeros((H, W), np.uint8); role[25:] = F.ROLES["water"]
+        img = np.zeros((H, W, 3), np.uint8); img[:12] = 200; img[12:25] = 90; img[25:] = 30
+        out, n = F.edge_warp(img, role, {"scale_px": 4, "amp": 1, "seed": 3}, 1.0)
+        self.assertGreater(n, 0)                                  # the sky band edge moved
+        self.assertTrue((out[25:] == img[25:]).all())             # water untouched
+        self.assertTrue((out[:9] == 200).all() and (out[16:23] == 90).all())   # interiors unchanged
+        out2, _ = F.edge_warp(img, role, {"scale_px": 4, "amp": 1, "seed": 3}, 1.0)
+        self.assertTrue((out == out2).all())                      # deterministic
+
+    def test_rim_lights_the_sun_side_edge_only(self):
+        H, W = 30, 30
+        role = np.zeros((H, W), np.uint8); role[5:28, 10:20] = F.ROLES["tree_near"]
+        img = np.zeros((H, W, 3), np.uint8)
+        r = {"colors": ["#ffcc00"], "reach": [10.0]}
+        out, n = F.rim(img, role, r, [0.95, 0.5])            # sun to the right, at mid height
+        lit = (out != img).any(-1)
+        self.assertGreater(n, 0)
+        self.assertTrue(lit[10:25, 19].all())                     # continuous along the right edge
+        self.assertFalse(lit[:, :19].any())                       # nothing on the far side or inside
+        self.assertFalse(lit[role != F.ROLES["tree_near"]].any())
+
+    def test_sun_halo_rings_sky_only_and_keeps_the_disc(self):
+        H, W = 60, 80
+        role = np.zeros((H, W), np.uint8); role[40:] = F.ROLES["mountain"]
+        img = np.zeros((H, W, 3), np.uint8); img[...] = (90, 130, 200)
+        cy, cx = 30, 40
+        yy, xx = np.mgrid[0:H, 0:W]
+        disc = np.hypot(xx - cx, yy - cy) <= 2; img[disc] = (255, 250, 235)
+        h = {"jitter": 1.0, "scale_px": 3, "rings": [{"r": 0.25, "color": "#b9d2f0"}, {"r": 0.1, "color": "#f3e2ad"}]}
+        out, n = F.sun_halo(img, role, h, 1.0, [cx / W, 1 - cy / H])
+        changed = (out != img).any(-1)
+        self.assertGreater(n, 0)
+        self.assertTrue((out[disc] == img[disc]).all())             # the brighter disc stays
+        self.assertFalse(changed[role != 0].any())                  # sky only
+        self.assertFalse(changed[np.hypot(xx - cx, yy - cy) > 0.25 * H + 2].any())   # within the outer ring
+        self.assertEqual(len(np.unique(out[changed], axis=0)), 2)   # authored ring colours only
+        out2, _ = F.sun_halo(img, role, h, 1.0, [cx / W, 1 - cy / H])
+        self.assertTrue((out == out2).all())
 
 
 if __name__ == "__main__":

@@ -52,6 +52,8 @@ def run(a):
         if a.cmd in ("preview", "passes"):
             manifest["stream_seeds"] = rep["scene"]["seeds"]
             manifest["components"] = rep["components"]
+            if "sun_screen" in rep["scene"]:
+                manifest["sun_screen"] = rep["scene"]["sun_screen"]
         if a.cmd == "preview":
             preview_sheet(out, sdir, recipe)
         elif a.cmd == "passes":

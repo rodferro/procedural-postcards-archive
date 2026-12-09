@@ -2,7 +2,8 @@
 
 Each render is a multilayer EXR (kept for inspection) plus an .npz the host-side finishing reads without an EXR
 library: `combined` (scene-linear Rec.709, float32), `role` (semantic role from the object-index pass, uint8),
-`accent` (rim-highlight AOV, 0..1), `streak` (water light-streak AOV, 0..1), `depth` (metres). The scene's component signature is taken before and
+`accent` (rim-highlight AOV, 0..1), `streak` (water light-streak AOV, 0..1), `glint`
+(sun glitter AOV, 0..1, 1D), `depth` (metres). The scene's component signature is taken before and
 after rendering and must not change: every size sees the same geometry, materials and placement."""
 import importlib.util, json, time
 import numpy as np
@@ -52,7 +53,7 @@ def run(scene, recipe, scene_dir, out):
             "emission_sampling": p["emission_sampling"], "warnings": list(noise.WARNINGS)}
 
 
-AOV_NAMES = ("accent", "streak")   # rim highlight and water streak masks (custom passes)
+AOV_NAMES = ("accent", "streak", "glint")   # rim highlight, water streak and sun glitter masks (custom passes)
 LIT_ROLES = {"sky", "cloud", "water"}   # emissive by design (sky, cloud cards) or physically shaded (water)
 
 
@@ -81,4 +82,5 @@ def _read(path):
             "role": np.rint(parts["Object Index"][..., 0]).astype(np.uint8),
             "accent": parts["accent"][..., 0].astype(np.float32),
             "streak": parts["streak"][..., 0].astype(np.float32),
+            "glint": parts["glint"][..., 0].astype(np.float32),
             "depth": parts["Depth"][..., 0].astype(np.float32)}
