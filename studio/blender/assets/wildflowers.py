@@ -16,6 +16,8 @@ DEFAULTS = {
     "density_scale": 6.0,        # drift size (metres)
     "threshold": 0.55,           # density noise threshold: higher, smaller and fewer drifts (noise range 0.3..0.7)
     "falloff": [20.0, 120.0],    # beyond this depth band, flowers thin out to none
+    "edge_fade": 0.0,            # 0: every candidate in a drift; >0: keep by in-drift vigour ** edge_fade, so drifts are
+                                 #    dense at their hearts and fade at their edges
     "colors": [["#f2d64b", 3.0], ["#f4f1e6", 2.0], ["#a77fd6", 1.5], ["#e88bb2", 1.0]],   # [colour, weight]
     "color_scale": 9.0,          # drift colour noise scale (metres)
     "stray": 0.12,               # share of flowers in a random colour
@@ -46,6 +48,8 @@ def build(params, rng, frame, ground_z, col, component, material, exclude=None):
                                  p["threshold"])
     f0, f1 = p["falloff"]
     keep = rng.random(len(x)) < 1 - noise.smoothstep(f0, f1, y)
+    if p["edge_fade"]:
+        keep &= rng.random(len(x)) < vig ** p["edge_fade"]
     if exclude is not None:
         keep &= ~exclude(x, y)
     x, y, vig = x[keep], y[keep], vig[keep]

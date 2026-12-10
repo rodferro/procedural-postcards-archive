@@ -77,7 +77,7 @@ def run(a):
         for key, got, what in (("accent_min_px", acc_px, "rim accents"), ("glint_min_px", glint_px, "sun glitter")):
             if key in ef and got < ef[key][name]:
                 fail(f"{name}: {what} missing ({got} px < {ef[key][name]})")
-        lo, hi = ef["streak_fraction_of_water"]
+        lo, hi = ef.get("streak_fraction_of_water", (0.0, 1.0))   # optional: scenes without water have no streaks
         if not lo <= streak <= hi:
             fail(f"{name}: water streak coverage {streak:.4f} outside {lo}..{hi}")
     for tag, lo in ef.get("rim_min_px", {}).items():   # 1D: the near-pine rim is drawn in finishing

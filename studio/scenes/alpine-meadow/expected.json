@@ -1,0 +1,59 @@
+{
+  "_doc": "Expected decoded-pixel hashes (lib/infra.pixel_sha256) for `studio.py verify --scene alpine-meadow`, and the regression-check thresholds. No milestone baselines yet (Phase 2 is the first state).",
+  "_platform": {
+    "blender": "5.3.0 (02f0899d78e3)",
+    "device": "CPU",
+    "system": "Darwin arm64",
+    "note": "Cycles output is deterministic for a fixed build, platform and thread count; other platforms may differ in the last bits."
+  },
+  "baselines": {},
+  "approved": {
+    "recipe": "recipe.json",
+    "source_build": "finish-verify-p2-pin (from passes-verify-p2-pin); reviewed as finish-s3g",
+    "finish": {
+      "F0-native-320": "e3c6034b85b803715575d610cd3c9fe2b7ac35fe6bc5db485d8bdaecc1b766a6",
+      "F0-native-640": "36e03faeae0e943c217ccd876dd81cb50ead78e07805a5f65d9bc6e24be7a6e6",
+      "F0-ss-320": "f8258b39a9d2a31893deefddc6e537e227abd313b049a25a37d1d6305d82da8e",
+      "F0-ss-640": "4197fcf13e4469a22588cd5f171e7417bd90dd4156f01f7c0cf00fcc9ca18712",
+      "F1-native-320": "95049c27fd8092b59dd4f775324aa1356498216e92e57f6a2737f6abd3f69f0b",
+      "F1-native-640": "04fde21e1b2305493dde924939a50075c2cc62d2c91f421d6cc015805faf0e93",
+      "F1-ss-320": "a0da5064933d2dbe96e2b61cc375fc4aac556745ebb48a999317f5344db00ddb",
+      "F1-ss-640": "d2ece96ba59d00f7fb4f67eb148ef3da6fb5157608959a4fa4aa09ddfacaf623",
+      "F2-native-320": "2d3e949035beb347dab03f7f7df697cabd052bfecc2e1e34c7889dd0689bf9e6",
+      "F2-native-640": "8cc7406788366077806cc0dae41e59424bca88b3d1d65428b63e25613c7e9076",
+      "F2-ss-320": "6a33f8671962bd0d9b91cd09da4f64afa64ee69b1c883f203d2e4ea63525a08b",
+      "F2-ss-640": "86187981bfd2dff7eedd889acadaa6c95d8e94756cffa6e59915fa6f0974df19",
+      "F3-native-320": "7f36a1a396f068982ec19bd380a064c01e2950f1779efe78e12fca7658be077f",
+      "F3-native-640": "f5a8d1691183219eb155f6c8d2fd3a7127262a4b4d3b16bb31bfe34f7fa8d1f1",
+      "F3-ss-320": "c3076ec26f182bdbb10b61d4b44acc585cada9256fbe5184816dfed6e6414921",
+      "F3-ss-640": "9554644c1ec2cc57d38d8bd07eb6db21a0572268e7734518cc4a6795e059f357",
+      "F3n-1d-native-320": "87d24af924a4b37ebf2c0432e2186fd0328409974129e589ff2ca67895143f01",
+      "F3n-1d-native-640": "4e03b7a6280cd771d231be915f1facf753276216f2e59e948af98845347b35f7",
+      "F3n-1d-ss-320": "e6c24b33711d876e69b6b222cd10314494bf31dce7cb4f19dc7f0dae9c60ff3c",
+      "F3n-1d-ss-640": "9a26482b0c4e96b6065e93ac5d1084c41f3562ca4cfb44e18f922c33e0ccd337",
+      "F3n-native-320": "a2bd9a2d8feaad1c96d3364e43cbfd968f8f6d071b4148cd34d520508478b995",
+      "F3n-native-640": "0476c4c0737820d90b20ce131f2d84828a0ee994791759cb0cf63534e6c72846",
+      "F3n-ss-320": "c7a5a45ae4eedb707d6845711e7282fc658b27dd621cf5bf0eff37a29962279e",
+      "F3n-ss-640": "3e341b97c28ffd2c32247bc7568a350ad460b4bdc5effc28b8676c931ba33b87",
+      "M1-native-320": "d9a8b5f610c43a7ee1f7fd90c3a4a147575255e64b88f7edb399853fc805f6f7",
+      "M1-native-640": "df8ad530422df372ced70a0e657a80997e2a6d47e2d4ebcda519142c6f574a23",
+      "M1-ss-320": "e1695bf3fd3d6eda01ae252e4ab614d2b8f0edf9b7d383469b377327aa1ead87",
+      "M1-ss-640": "b9651bb4c0c6e2ee40c89658e1d5f0e50cf35568960561515cb58e085b45a53b"
+    }
+  },
+  "checks": {
+    "effects": {
+      "_doc": "Measured at Phase 2 session 3: wildflower accents 202 / 2479 / 12215 px (accent AOV), finishing rim 337 px (M1 ss 640) and 165 px (ss 320). Minimums are about half. No water, so no streak range.",
+      "accent_min_px": {
+        "native-320": 100,
+        "native-640": 1200,
+        "ss-1280": 6000
+      },
+      "rim_min_px": {
+        "M1-ss-640": 170,
+        "M1-ss-320": 80
+      }
+    },
+    "role_agreement_min": 0.9
+  }
+}

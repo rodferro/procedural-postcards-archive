@@ -60,14 +60,15 @@ def build(scene, r):
     pm_ = looks.pine_material("path", st, st["path"], haze, warm("path"))   # a foliage-style material: tones by light and vertex colour
     stones = [o for o in land.objects if o.get("studio_role") == "rock"]   # the bank's, before the path adds its own
     _, on_path, stats["path"] = path.build(pp, rng["landscape.path"], land, "landscape.path", pm_, [ground, meadow], stm)
-    stats["path"].update(path.carve([grass] + stones, on_path))
+    edges = r.get("path_edges", {})   # a negative margin leaves grass over the path's edges, so they fray
+    stats["path"].update(path.carve([grass] + stones, on_path, edges.get("carve_margin", 0.05)))
 
     # wildflower drifts over both grounds, off the path
     fl, n, shader, out = wildflowers.material()
     atmosphere.apply(n, shader, out, haze)
     _, stats["wildflowers"] = wildflowers.build(r["wildflowers"], rng["assets.wildflowers"], frame,
                                                 path.ground_sampler([ground, meadow]), land, "assets.wildflowers", fl,
-                                                exclude=lambda x, y: on_path(x, y, 0.1))
+                                                exclude=lambda x, y: on_path(x, y, edges.get("flower_margin", 0.1)))
 
     # forest on the hills (none on the low meadow floor: `min_ground`)
     fm = looks.pine_material("canopy", st, st["canopy"]["material"], haze, warm("forest"))

@@ -23,6 +23,11 @@ DEFAULTS = {
     "lift": [0.03, 0.0015],      # height above the ground: metres + metres per metre of depth (no z-fighting far away)
     "centre": 1.25,              # vertex-colour lightness of the worn centre...
     "rim": 0.7,                  # ...and of the edges (the material's tones pick them up)
+    "columns": 5,                # vertex columns across the ribbon (more lets the wear pattern wander)
+    "centre_wander": 0.0,        # the worn centre drifts side to side by this share of the half-width...
+    "centre_scale": 4.0,         # ...over this length (metres)
+    "mottle": 0.0,               # per-vertex wear noise (lightness units): breaks up parallel tone bands
+    "mottle_scale": 0.6,         # metres
     "foliage": "#ffffff",        # reference colour for the vertex colours (as in the foliage materials)
     "stones": None,              # {"per_m", "size": [min, max], "offset": [min, max] metres beyond the edge, "squash",
                                  #  "jitter", "until": share of the length}: small rocks alongside the path
@@ -118,7 +123,7 @@ def build(params, rng, col, component, material, grounds, stone_mat=None):
     seed = int(rng.integers(1, 2**31))
     C, N, S, hl, hr = centreline(p, seed)
     # five columns across: edge, between, centre, between, edge
-    across = np.array([-1.0, -0.5, 0.0, 0.5, 1.0])
+    across = np.linspace(-1.0, 1.0, p["columns"])
     half = np.where(across[None, :] < 0, hl[:, None], hr[:, None]) * np.abs(across)[None, :] * np.sign(across)[None, :]
     XY = C[:, None, :] + N[:, None, :] * half[..., None]
     trees = _bvh(grounds)
@@ -129,9 +134,15 @@ def build(params, rng, col, component, material, grounds, stone_mat=None):
     i = (np.arange(len(C) - 1)[:, None] * k + np.arange(k - 1)[None, :]).ravel()
     faces = np.stack([i, i + 1, i + k + 1, i + k], 1)
     ref = util.srgb(p["foliage"])
-    lum = np.interp(np.abs(across), [0, 1], [p["centre"], p["rim"]])
+    cw = p["centre_wander"] * 2 * (noise.value1(S / p["centre_scale"], seed + 31) - 0.5)   # where the wear runs
+    lum = np.interp(np.clip(np.abs(across[None, :] - cw[:, None]), 0, 1), [0, 1], [p["centre"], p["rim"]])
+    lum = np.where(np.abs(across)[None, :] >= 1, p["rim"], lum)   # the outer edges stay dark
     wear = 0.85 + 0.3 * noise.value1(S / 3.0, seed + 21)          # patches of more and less worn ground
-    colors = (lum[None, :] * wear[:, None])[..., None] * np.asarray(ref)[None, None, :]
+    if p["mottle"]:
+        ms = p["mottle_scale"] * (1 + C[:, 1] / 60.0)
+        mot = noise.fbm2(S[:, None] / ms[:, None], across[None, :] * 1.7, seed + 41, 2) - 0.5
+        lum = lum + p["mottle"] * 2 * mot
+    colors = (lum * wear[:, None])[..., None] * np.asarray(ref)[None, None, :]
     me = util.mesh_data("path", verts, faces, colors.reshape(-1, 3))
     me.materials.append(material)
     o = util.obj("path", me, col, component, "bank")

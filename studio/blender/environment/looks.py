@@ -46,8 +46,10 @@ def mountain_material(name, lk, st, sf, haze, warm=None):
 def patch_material(name, hk, st, sh_, haze, warm=None):
     """Ground covered in patches (forested hills, meadows): banded noise picks between flat tones, hazed with
     distance. `hk`: `patch_scale`, `depth_squash`, `forest`, `forest_light`; `sh_` the style section (`shade`,
-    `patch`, `palette`, `stops`, optional `value_patches`: [{scale (1/m), squash, threshold, amount, detail}], flat
-    steps of the light value from large noise, e.g. cloud shadows). Returns the material and the light-bake `shade`."""
+    `patch`, `palette`, `stops`, optional `value_patches`: [{scale (1/m), squash, threshold, amount, detail,
+    distortion}], flat steps of the light value from large noise, e.g. cloud shadows; optional `breakup`: {scale,
+    squash, amount, detail, distortion} or a list of them, fine noise added to the light value so tone edges are ragged; optional
+    `near_shade`: {near, far, amount}, the light value lowered by `amount` at `near` metres, fading out by `far`). Returns the material and the light-bake `shade`."""
     m, n = util.material(name)
     geo = n.new("ShaderNodeNewGeometry")
     mp = n.new("ShaderNodeMapping", {"Vector": geo.outputs["Position"], "Scale": (hk["patch_scale"], hk["patch_scale"] * hk["depth_squash"], hk["patch_scale"] * 2.5)})
@@ -61,11 +63,24 @@ def patch_material(name, hk, st, sh_, haze, warm=None):
         shade = {"light": st["light"], **sh_["shade"]}
         v = n.math("ADD", style.terrain_light(n),
                    n.math("MULTIPLY", n.math("SUBTRACT", pt.outputs["Fac"], 0.5), sh_.get("patch", 0.2)))
+        bks = sh_.get("breakup") or []   # Phase 2: fine noise on the light value, so tone edges are ragged and clustered
+        for bk in (bks if isinstance(bks, list) else [bks]):
+            mb = n.new("ShaderNodeMapping", {"Vector": geo.outputs["Position"],
+                                             "Scale": (bk["scale"], bk["scale"] * bk.get("squash", 1.0), bk["scale"])})
+            nb = n.new("ShaderNodeTexNoise", {"Vector": mb.outputs[0], "Scale": 1.0, "Detail": bk.get("detail", 3.0),
+                                              "Distortion": bk.get("distortion", 0.0)}, noise_dimensions="3D")
+            v = n.math("ADD", v, n.math("MULTIPLY", n.math("SUBTRACT", nb.outputs["Fac"], 0.5), bk["amount"]))
+        ns_ = sh_.get("near_shade")   # Phase 2: the ground darkens toward the camera (a darker foreground band)
+        if ns_:
+            dist = n.new("ShaderNodeCameraData").outputs["View Distance"]
+            k = n.new("ShaderNodeMapRange", {"Value": dist, "From Min": ns_["near"], "From Max": ns_["far"],
+                                             "To Min": ns_["amount"], "To Max": 0.0}).outputs[0]
+            v = n.math("SUBTRACT", v, k)
         for lp in sh_.get("value_patches", []):   # Phase 2: cloud shadows (amount > 0) or sunlit patches (< 0)
             mv = n.new("ShaderNodeMapping", {"Vector": geo.outputs["Position"],
                                              "Scale": (lp["scale"], lp["scale"] * lp.get("squash", 1.0), 0.0)})
-            nv = n.new("ShaderNodeTexNoise", {"Vector": mv.outputs[0], "Scale": 1.0, "Detail": lp.get("detail", 2.0)},
-                       noise_dimensions="3D")
+            nv = n.new("ShaderNodeTexNoise", {"Vector": mv.outputs[0], "Scale": 1.0, "Detail": lp.get("detail", 2.0),
+                                              "Distortion": lp.get("distortion", 0.0)}, noise_dimensions="3D")
             on = n.math("GREATER_THAN", nv.outputs["Fac"], noise_check(lp["threshold"], "value_patches.threshold"))
             v = n.math("SUBTRACT", v, n.math("MULTIPLY", on, lp["amount"]))
         col = style.tones(n, v, sh_["palette"], sh_["stops"])

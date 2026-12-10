@@ -121,12 +121,20 @@ class Config(unittest.TestCase):
     def test_presets_use_known_steps(self):
         known = {"reduce", "legacy", "grade", "snap", "continuous", "cleanup", "accent_colors", "protect_accent",
                  "edge_warp", "sun_halo", "rim"}
-        f = json.loads((SCENE / "finish.json").read_text())
-        for name, p in f.items():
-            if not name.startswith("_"):
-                self.assertLessEqual(set(p), known, name)
-        self.assertIn(f["_export"]["preset"], f)
-        self.assertEqual(f["_export"]["res"], 640)
+        for scene in (SCENE, SCENE.parent / "alpine-meadow"):   # every scene's presets use only finishing steps
+            f = json.loads((scene / "finish.json").read_text())
+            for name, p in f.items():
+                if not name.startswith("_"):
+                    self.assertLessEqual(set(p), known, f"{scene.name}: {name}")
+            self.assertIn(f["_export"]["preset"], f)
+            self.assertEqual(f["_export"]["res"], 640)
+
+    def test_meadow_recipe_uses_existing_roles(self):
+        # finish.py hard-codes its flat roles, so a scene must not need new ones (Phase 2 constraint)
+        from lib.roles import ROLES
+        r = json.loads((SCENE.parent / "alpine-meadow/recipe.json").read_text())
+        self.assertEqual(r["seeds"]["scene"], 4021)
+        self.assertEqual(len(ROLES), 11)
 
     def test_history_recipes_load(self):
         for path in sorted((SCENE / "history").glob("*.json")) + [SCENE / "recipe.json"]:

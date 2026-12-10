@@ -192,7 +192,7 @@
       "extent": [
         -900,
         900,
-        26,
+        9,
         1600
       ],
       "cell": 4,
@@ -202,13 +202,29 @@
       "amplitude": 18,
       "base": 0.42,
       "rise": [
-        26,
+        9,
         300
       ],
       "shore": [
         300,
         1200,
         40.0
+      ],
+      "landmarks": [
+        {
+          "x": -70,
+          "y": 120,
+          "height": 7,
+          "radius": 70,
+          "power": 1.2
+        },
+        {
+          "x": 95,
+          "y": 210,
+          "height": 9,
+          "radius": 95,
+          "power": 1.2
+        }
       ]
     },
     "meadow_look": {
@@ -220,7 +236,7 @@
   },
   "bank": {
     "y_back": 6.0,
-    "edge_y": 30.0,
+    "edge_y": 11.0,
     "top_z": 0.5,
     "soil": "#4a3e22",
     "grass": "#5f8f38",
@@ -257,8 +273,8 @@
         0.4
       ],
       "depth": [
-        1.0,
-        20.0
+        0.5,
+        5.0
       ]
     },
     "stones": {
@@ -268,8 +284,8 @@
         1.0
       ],
       "depth": [
-        2.0,
-        20.0
+        0.5,
+        5.0
       ],
       "squash": 0.7,
       "jitter": 0.18
@@ -278,7 +294,7 @@
       -40,
       40
     ],
-    "edge_wander": 6.0
+    "edge_wander": 2.5
   },
   "path": {
     "screen_points": [
@@ -322,8 +338,8 @@
     ],
     "wander": 0.5,
     "wander_scale": 20.0,
-    "edge": 0.2,
-    "edge_scale": 1.0,
+    "edge": 0.3,
+    "edge_scale": 0.6,
     "centre": 1.35,
     "rim": 0.45,
     "narrow": 0.45,
@@ -340,7 +356,12 @@
       "squash": 0.7,
       "jitter": 0.2,
       "until": 0.5
-    }
+    },
+    "columns": 9,
+    "centre_wander": 0.55,
+    "centre_scale": 3.5,
+    "mottle": 0.18,
+    "mottle_scale": 0.5
   },
   "vegetation": {
     "material": {
@@ -782,9 +803,9 @@
     "grass": {
       "foliage": "#ffffff",
       "palette": [
-        "#2a401f",
-        "#456828",
-        "#6c8f35"
+        "#22381f",
+        "#3a5a2a",
+        "#557a33"
       ],
       "stops": [
         0.0,
@@ -793,8 +814,8 @@
       ]
     },
     "bank": {
-      "soil": "#5e8a37",
-      "moss": "#719c42"
+      "soil": "#4d7a34",
+      "moss": "#43702f"
     },
     "canopy": {
       "y_range": [
@@ -882,31 +903,56 @@
       },
       "patch": 0.6,
       "palette": [
-        "#486f30",
-        "#5e8a37",
-        "#7ea648",
-        "#9cbf5e"
+        "#4d7a34",
+        "#6b9a3e",
+        "#8db454",
+        "#a3c463"
       ],
       "stops": [
         0.0,
-        0.62,
-        0.76,
-        0.9
+        0.5,
+        0.7,
+        0.88
       ],
       "value_patches": [
         {
           "scale": 0.01,
           "squash": 0.5,
           "threshold": 0.5,
-          "amount": 0.32
+          "amount": 0.32,
+          "detail": 3.0,
+          "distortion": 0.6
         },
         {
           "scale": 0.025,
           "squash": 0.5,
           "threshold": 0.58,
-          "amount": -0.14
+          "amount": -0.14,
+          "detail": 3.0,
+          "distortion": 0.6
         }
-      ]
+      ],
+      "breakup": [
+        {
+          "scale": 0.15,
+          "squash": 0.6,
+          "amount": 0.26,
+          "detail": 3.0,
+          "distortion": 1.0
+        },
+        {
+          "scale": 0.6,
+          "squash": 0.7,
+          "amount": 0.2,
+          "detail": 2.0,
+          "distortion": 0.8
+        }
+      ],
+      "near_shade": {
+        "near": 10.0,
+        "far": 60.0,
+        "amount": 0.2
+      }
     },
     "scattered": {
       "foliage": "#548f5a",
@@ -969,15 +1015,15 @@
   },
   "wildflowers": {
     "y_range": [
-      6.0,
-      160.0
+      7.0,
+      170.0
     ],
-    "spacing": 0.18,
-    "density_scale": 8.0,
-    "threshold": 0.57,
+    "spacing": 0.07,
+    "density_scale": 3.5,
+    "threshold": 0.615,
     "falloff": [
-      25.0,
-      160.0
+      35.0,
+      170.0
     ],
     "colors": [
       [
@@ -996,6 +1042,17 @@
         "#e88bb2",
         1.2
       ]
+    ],
+    "edge_fade": 1.5,
+    "color_scale": 4.5,
+    "stray": 0.03,
+    "shade": [
+      0.72,
+      0.95
     ]
+  },
+  "path_edges": {
+    "carve_margin": -0.12,
+    "flower_margin": -0.05
   }
 }

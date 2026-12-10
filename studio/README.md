@@ -14,11 +14,14 @@ The WebGL project in the parent folder is untouched and serves only as an artist
   sun light (glow, a glitter path on the water, warm sun-facing surfaces), a stepped sky, a thinner bank with stones
   and grass clumps, and a continuous rim on the near pines.
 - **Milestone states:** kept in `scenes/mountain-lake/history/` and still reproduce pixel for pixel.
+- **Phase 2:** a second scene, `scenes/alpine-meadow/` (a winding path, wildflower drifts, scattered pines), built from
+  the same library; see [docs/phase2-report.md](docs/phase2-report.md). Build it with `--scene alpine-meadow`.
 
 | Document | Contents |
 | --- | --- |
 | [docs/architecture.md](docs/architecture.md) | Stages, code layout, recipe, generator parameters, seed hierarchy, palettes and colour pipeline, passes, finishing presets, verification, what was borrowed from Lost Paperbacks |
 | [docs/phase1-report.md](docs/phase1-report.md) | Milestones, decisions, verification results, rendering costs, limitations, unresolved artistic issues, backlog, what Phase 1 demonstrated and what it has not |
+| [docs/phase2-plan.md](docs/phase2-plan.md), [phase2-log.md](docs/phase2-log.md), [phase2-report.md](docs/phase2-report.md) | Phase 2 targets, session log, final metrics |
 
 ## Setup
 
@@ -98,9 +101,9 @@ A finish folder holds:
 | --- | --- |
 | `studio.py`, `lib/build.py`, `lib/infra.py` | CLI, build folders, manifests, Blender launch |
 | `lib/streams.py`, `lib/roles.py` | Named random streams; semantic roles shared by Blender and finishing |
-| `blender/assets/` | **Asset generators**: `pine` (full and silhouette conifers), `canopy` (stands for distant forest) |
-| `blender/landscape/` | **Landscape generators**: heightfield `terrain` (with the stylised light bake), `bank` with grass, clumps and stones, `water` (with the sun glitter path) |
-| `blender/environment/` | **Environment systems**: `sky`, `clouds`, `atmosphere` (aerial perspective, stepped or continuous, optional sun glow), `style` (authored shading, sun-facing warmth) |
+| `blender/assets/` | **Asset generators**: `pine` (full and silhouette conifers), `canopy` (stands for distant forest), `wildflowers` (drifts) |
+| `blender/landscape/` | **Landscape generators**: heightfield `terrain` (with the stylised light bake), `bank` with grass, clumps and stones, `water` (with the sun glitter path), `path` (a winding ribbon draped over any ground) |
+| `blender/environment/` | **Environment systems**: `sky`, `clouds`, `atmosphere` (aerial perspective, stepped or continuous, optional sun glow), `style` (authored shading, sun-facing warmth), `looks` (reusable materials and placements) |
 | `blender/placement/` | `frame` (screen and world conversion), `scatter` (rows and areas with density and clearings) |
 | `blender/run.py`, `runtime.py`, `signature.py`, `passes.py`, `pine_sheet.py` | Blender entry point, Cycles settings, component fingerprints, finishing passes, pine sheets |
 | `lib/finish.py` | Pixel-art finishing from saved passes (NumPy only) and `export` |

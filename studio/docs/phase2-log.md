@@ -102,3 +102,40 @@ Measured against `9615df8` (Phase 1 approved). The targets are in [phase2-plan.m
   big part of its atmosphere.
 - **Atmosphere:** the meadow has no equivalent of the lake's glitter path, so it has less atmosphere than the lake.
 - **Flowers:** at 320 they read partly as speckle.
+
+## Session 3: polish to the gate
+
+**Done, against the session 2 review:**
+- **Middle meadow:** the patch material takes optional `breakup` layers: fine noise, about 7 m and 1.7 m, with
+  distortion, added to the light value. Tone edges are now ragged and clustered instead of following long smooth
+  contours. The value patches use distortion and more detail. Two gentle rises (terrain `landmarks`, 7–9 m high)
+  catch the light on their sun side. The meadow's tone stops moved down (0.5 / 0.7 / 0.88), because the near meadow
+  had sat entirely in the darkest tone.
+- **Flowers:** drifts fade at their edges: a candidate is kept with probability vigour^1.5, from `scatter.area`'s
+  in-drift vigour. Drifts are smaller (3.5 m), with a higher threshold, and the colour noise follows the drift scale
+  with fewer strays. Fewer flowers overall, in clumps separated by plain grass.
+- **Value structure:** the patch material takes an optional `near_shade` (the light value lowered toward the camera).
+  The foreground strip is cut to the bottom of the frame (6–11 m) and uses the meadow's dark tones; the blades are
+  darker and cooler. The middle ground now carries the light.
+- **Near path:** 9 columns across instead of 5; the worn centre wanders side to side (`centre_wander`); mottled wear
+  (`mottle`); more ragged edges. Grass is left over the path's edges (carve margin −0.12 m), so they fray.
+- **Verification:** the meadow has its own `expected.json`:
+  - 28 pinned images (the lake's presets as controls, plus M1);
+  - flower accent minimums and finishing-rim minimums;
+  - the role-agreement and palette-locality checks.
+
+  The meadow `verify` passes, and it matches the reviewed build. Two unit tests cover the meadow's configuration
+  (preset steps, existing roles only).
+
+**Builds:** 7 passes builds with finishes (s3a–s3g), plus two meadow and one lake `verify` runs.
+
+**Shared-code changes (target 3):**
+2. `lib/verify.py`, 1 line: the water-streak range is optional, so a scene without water can be verified. This was
+   anticipated in the plan.
+
+`looks.py`, `path.py` and `wildflowers.py` changed, but all three are Phase 2 modules. The `looks.py` additions are
+optional, and the lake `verify` is pixel-identical.
+
+**Review sheets:** `builds/alpine-meadow/review-s3/`:
+- `gate-vs-lake.png`, `s2-vs-s3.png`, `crops.png`;
+- enlargements at ×4 and ×8.
