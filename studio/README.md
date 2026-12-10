@@ -16,12 +16,18 @@ The WebGL project in the parent folder is untouched and serves only as an artist
 - **Milestone states:** kept in `scenes/mountain-lake/history/` and still reproduce pixel for pixel.
 - **Phase 2:** a second scene, `scenes/alpine-meadow/` (a winding path, wildflower drifts, scattered pines), built from
   the same library; see [docs/phase2-report.md](docs/phase2-report.md). Build it with `--scene alpine-meadow`.
+- **Phase 3 (in progress):**
+  - Part A: finishing roles declared per scene, and a round sun disc.
+  - Part B: a lake animation test.
+
+  See [docs/phase3-plan.md](docs/phase3-plan.md).
 
 | Document | Contents |
 | --- | --- |
 | [docs/architecture.md](docs/architecture.md) | Stages, code layout, recipe, generator parameters, seed hierarchy, palettes and colour pipeline, passes, finishing presets, verification, what was borrowed from Lost Paperbacks |
 | [docs/phase1-report.md](docs/phase1-report.md) | Milestones, decisions, verification results, rendering costs, limitations, unresolved artistic issues, backlog, what Phase 1 demonstrated and what it has not |
 | [docs/phase2-plan.md](docs/phase2-plan.md), [phase2-log.md](docs/phase2-log.md), [phase2-report.md](docs/phase2-report.md) | Phase 2 targets, session log, final metrics |
+| [docs/phase3-plan.md](docs/phase3-plan.md), [phase3-log.md](docs/phase3-log.md) | Phase 3 plan and session log |
 
 ## Setup
 

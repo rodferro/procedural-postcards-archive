@@ -61,6 +61,7 @@ def run(a):
         fail("approved recipe has disabled-effect warnings")
 
     passes_dir = pb / "passes"
+    rs = finish.RoleSet(pman.get("roles"), json.loads((sdir / "finish.json").read_text()).get("_roles"))
     tg = finish.targets(pman["renders"])
     ck = rep["checks"]
 
@@ -69,7 +70,7 @@ def run(a):
     for name in sorted(pman["renders"]):
         d = np.load(passes_dir / f"{name}.npz")
         role, acc, st = d["role"], d["accent"], d["streak"]
-        water = role == finish.ROLES["water"]
+        water = np.isin(role, rs.group("water"))
         acc_px = int((acc > 0.5).sum())
         glint_px = int((d["glint"] > 0.5).sum()) if "glint" in d.files else 0
         streak = float((st[water] > 0.5).mean()) if water.any() else 0.0
@@ -85,6 +86,11 @@ def run(a):
         ck[f"effects/rim/{tag}"] = got
         if got < lo:
             fail(f"{tag}: finishing rim missing ({got} px < {lo})")
+    for tag, lo in ef.get("sun_disc_min_px", {}).items():   # Phase 3: the sun disc drawn in finishing
+        got = frec["outputs"].get(tag, {}).get("sun_disc_px", 0)
+        ck[f"effects/sun_disc/{tag}"] = got
+        if got < lo:
+            fail(f"{tag}: finishing sun disc missing ({got} px < {lo})")
 
     # geometry: preview and passes builds agree; native role masks agree with the reduced supersampled ones
     t = time.perf_counter()
@@ -101,7 +107,7 @@ def run(a):
             continue
         nat = np.load(passes_dir / f"{srcs['native'][0]}.npz")["role"]
         s = np.load(passes_dir / f"{srcs['ss'][0]}.npz")
-        _, ss_role, _ = finish.reduce(np.zeros(s["role"].shape + (3,), np.uint8), s["role"], s["accent"], srcs["ss"][1])
+        _, ss_role, _ = finish.reduce(np.zeros(s["role"].shape + (3,), np.uint8), s["role"], s["accent"], srcs["ss"][1], rs=rs)
         agree = float((nat == ss_role).mean())
         ck[f"role_agreement/{w}"] = round(agree, 4)
         if agree < exp["checks"]["role_agreement_min"]:
@@ -115,14 +121,14 @@ def run(a):
             continue
         for w, srcs in sorted(tg.items()):
             img, role, acc = finish.load(passes_dir, srcs["ss"][0])
-            img, role, acc = finish.reduce(img, role, acc, srcs["ss"][1], **pr.get("reduce", {}))
-            out_ = finish.grade(img, role, g)
+            img, role, acc = finish.reduce(img, rs.fold(role), acc, srcs["ss"][1], rs=rs, **pr.get("reduce", {}))
+            out_ = finish.grade(img, role, g, rs)
             changed = (out_ != img).any(-1)
             lab = finish.oklab(img.astype(float) / 255)
             h = np.degrees(np.arctan2(lab[..., 2], lab[..., 1])) % 360
             soft = g.get("hue_soft", 15.0)
             window = (h > g["green_hue"][0] - soft) & (h < g["green_hue"][1] + soft)
-            stray = changed & ~window & (role != finish.ROLES["tree_near"])
+            stray = changed & ~window & ~np.isin(role, rs.group("near"))
             by_role = {int(r): int(changed[role == r].sum()) for r in np.unique(role)}
             ck[f"palette_locality/{pname}/{w}"] = {"changed_px_by_role": by_role, "changed_outside_window": int(stray.sum())}
             if stray.any():

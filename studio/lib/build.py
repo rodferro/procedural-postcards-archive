@@ -58,6 +58,7 @@ def run(a):
             preview_sheet(out, sdir, recipe)
         elif a.cmd == "passes":
             manifest["renders"] = rep["renders"]
+            manifest["roles"] = rep["roles"]   # this build's role numbers, read by finishing
         else:
             pine_sheets(out, rep)
         manifest["status"] = "review_required"

@@ -111,7 +111,8 @@ The authoritative list for each generator is its `DEFAULTS` dict, which has a co
 **Asset-level assumptions to know about**:
 - Canopy stand sizes are in pixels at a reference width.
 - `style.foliage_material` detects trunks by vertex colour, which suits the pine generator's colours.
-- Role numbers are fixed in `lib/roles.py`.
+- Role numbers 0–10 are fixed in `lib/roles.py`. A recipe can add roles (`"roles": {"path": 11}`); the passes manifest
+  records each build's table. How finishing treats each role is declared per scene (see Finishing roles below).
 
 ## Seed hierarchy
 
@@ -183,13 +184,35 @@ The 1D steps:
 - **`edge_warp`**, after the sky palette: sky and cloud colours are displaced by a quantised value-noise offset
   field of up to 1 px, so long smooth contours become stepped, clustered pixel edges. Flat interiors are unchanged,
   and a clear zone around the sun keeps the disc round.
-- **`sun_halo`**: authored rings around the sun disc, a pale-yellow core and then two lighter sky blues, on sky
+- **`sun_halo`**: authored rings around the sun disc, lighter sky blues (in 1D also a pale-yellow core), on sky
   pixels only and only where a ring is lighter than the pixel (so the disc stays). Ring edges are jittered by the
   same kind of quantised noise. It replaced render-side halos, which the sky palette collapsed into a grey disc.
+- **`sun_disc`** (Phase 3): the disc and the pale-yellow ring around it as authored concentric pixel circles, centred
+  on the sun's position snapped to the pixel grid, so the sun is round and symmetric at 320 and 640. In 1D the
+  jittered core ring made it lumpy.
 - **`rim`**, last: a 1 px rim on the near pines. A pine pixel whose neighbour one step toward the sun (8 directions) is
   not pine takes an authored tone by distance from the sun; tips open above take brighter `tip_colors`.
 
 The glint AOV is merged into the accent mask, so the glitter sparkles are protected from snapping and cleanup.
+
+### Finishing roles (Phase 3)
+
+`finish.py` names no role. Each scene's `finish.json` has a `_roles` block, resolved with the build's role table into
+a `RoleSet`:
+- **`kind`**: `flat` (block-majority reduction, a palette recovered from the supersampled render, cleanup) or
+  `continuous` (block-mean reduction, its own small palette).
+- **`groups`**: which steps act on the role. `water` (`water_horizontal`, `water_hmode`), `majority` (`bank_majority`),
+  `near` (the grade's `near_value` / `near_chroma`), `rim_target` and `rim_occluder` (`rim`).
+- **`{"as": other}`**: the role is finished exactly as another; its pixels are folded into that role first.
+
+A scene without `_roles` gets the behaviour from before Phase 3, so historical builds reproduce. Preset fields that
+list roles accept names or numbers.
+
+**Adding a role** takes no finishing change:
+1. Add the role to the recipe's `roles` and tag objects with it.
+2. Declare it in `_roles`.
+
+The meadow's path is the example: it has its own role, `path`, declared `{"as": "bank"}`.
 
 The supported preset is F3n-1d (on 1D passes; `sun_halo` and `rim` are skipped on passes without `sun_screen`).
 F0–F3n are kept as comparison controls. Supersampled input is preferred. The defaults in `_export` are F3n-1d,

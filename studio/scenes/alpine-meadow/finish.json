@@ -1,5 +1,58 @@
 {
-  "_doc": "Alpine meadow finishing presets: a copy of the lake's finish.json (lib/finish.py is shared and unchanged). M1 (Phase 2): F3n-1d with a less olive grade (chroma 0.92, hue shift -2) and a 6-colour accent palette for the wildflowers; the export default.",
+  "_doc": "Alpine meadow finishing presets: a copy of the lake's finish.json (lib/finish.py is shared and unchanged). M1 (Phase 2): F3n-1d with a less olive grade (chroma 0.92, hue shift -2) and a 6-colour accent palette for the wildflowers; the export default. Phase 3: M1 draws the sun with sun_disc, as the lake's F3n-1d; _roles declares the path role as the bank.",
+  "_roles": {
+    "_doc": "How finishing treats each role (lib/finish.py RoleSet). kind: flat (snapped to a palette from the supersampled render; block majority colour) or continuous (own small palette; block mean). groups: water (water_horizontal, water_hmode), majority (bank_majority), near (grade near_value/near_chroma), rim_target, rim_occluder. {\"as\": role} finishes a role exactly as another.",
+    "sky": {
+      "kind": "continuous"
+    },
+    "cloud": {
+      "kind": "flat"
+    },
+    "mountain": {
+      "kind": "flat"
+    },
+    "hill": {
+      "kind": "flat"
+    },
+    "tree_far": {
+      "kind": "flat"
+    },
+    "tree_near": {
+      "kind": "flat",
+      "groups": [
+        "near",
+        "rim_target",
+        "rim_occluder"
+      ]
+    },
+    "water": {
+      "kind": "continuous",
+      "groups": [
+        "water"
+      ]
+    },
+    "bank": {
+      "kind": "flat",
+      "groups": [
+        "majority"
+      ]
+    },
+    "grass": {
+      "kind": "flat"
+    },
+    "trunk": {
+      "kind": "flat",
+      "groups": [
+        "rim_occluder"
+      ]
+    },
+    "rock": {
+      "kind": "flat"
+    },
+    "path": {
+      "as": "bank"
+    }
+  },
   "F0": {
     "legacy": {
       "levels": 13
@@ -368,10 +421,6 @@
         {
           "r": 0.05,
           "color": "#d3e4f6"
-        },
-        {
-          "r": 0.032,
-          "color": "#f3e2ad"
         }
       ]
     },
@@ -389,6 +438,20 @@
       "tip_colors": [
         "#f6d68e",
         "#c99d52"
+      ]
+    },
+    "sun_disc": {
+      "diameter": 10,
+      "color": "#fcf3d9",
+      "ring": {
+        "diameter": 14,
+        "color": "#f3e2ad",
+        "diameter_at": {
+          "640": 26
+        }
+      },
+      "roles": [
+        "sky"
       ]
     }
   }

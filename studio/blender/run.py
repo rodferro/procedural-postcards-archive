@@ -18,6 +18,9 @@ ap.add_argument("--out", type=Path, required=True)
 a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 recipe = json.loads(a.recipe.read_text())
 report = {"blender": {"version": bpy.app.version_string, "build_hash": bpy.app.build_hash.decode()}, "timings_s": {}}
+from lib import roles  # noqa: E402
+roles.ROLES.update(roles.table(recipe.get("roles")))   # a scene's extra roles, before any object is tagged
+report["roles"] = dict(roles.ROLES)
 scene = runtime.reset(a.out)
 runtime.configure(scene, recipe["render"])
 

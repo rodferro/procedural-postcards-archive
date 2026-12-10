@@ -120,7 +120,7 @@ class Config(unittest.TestCase):
 
     def test_presets_use_known_steps(self):
         known = {"reduce", "legacy", "grade", "snap", "continuous", "cleanup", "accent_colors", "protect_accent",
-                 "edge_warp", "sun_halo", "rim"}
+                 "edge_warp", "sun_halo", "sun_disc", "rim"}
         for scene in (SCENE, SCENE.parent / "alpine-meadow"):   # every scene's presets use only finishing steps
             f = json.loads((scene / "finish.json").read_text())
             for name, p in f.items():
@@ -129,12 +129,15 @@ class Config(unittest.TestCase):
             self.assertIn(f["_export"]["preset"], f)
             self.assertEqual(f["_export"]["res"], 640)
 
-    def test_meadow_recipe_uses_existing_roles(self):
-        # finish.py hard-codes its flat roles, so a scene must not need new ones (Phase 2 constraint)
-        from lib.roles import ROLES
+    def test_meadow_recipe_roles(self):
+        # Phase 3: the meadow declares its own path role, finished as the bank
+        from lib.roles import ROLES, table
         r = json.loads((SCENE.parent / "alpine-meadow/recipe.json").read_text())
         self.assertEqual(r["seeds"]["scene"], 4021)
         self.assertEqual(len(ROLES), 11)
+        t = table(r["roles"])
+        rs = F.RoleSet(t, json.loads((SCENE.parent / "alpine-meadow/finish.json").read_text())["_roles"])
+        self.assertEqual(rs.fold(np.array([t["path"]], np.uint8))[0], ROLES["bank"])
 
     def test_history_recipes_load(self):
         for path in sorted((SCENE / "history").glob("*.json")) + [SCENE / "recipe.json"]:
@@ -183,6 +186,60 @@ class Study1D(unittest.TestCase):
         self.assertEqual(len(np.unique(out[changed], axis=0)), 2)   # authored ring colours only
         out2, _ = F.sun_halo(img, role, h, 1.0, [cx / W, 1 - cy / H])
         self.assertTrue((out == out2).all())
+
+
+
+class Roles(unittest.TestCase):
+    def test_default_matches_the_constants_before_phase_3(self):
+        rs = F.DEFAULT
+        self.assertEqual(rs.flat, [1, 2, 3, 4, 5, 7, 8, 9, 10])      # the old FLAT
+        self.assertEqual(rs.continuous, [0, 6])                       # the old reduce(continuous=(0, 6))
+        g = {k: rs.group(k) for k in ("water", "majority", "near", "rim_target", "rim_occluder")}
+        self.assertEqual(g, {"water": [6], "majority": [7], "near": [5], "rim_target": [5], "rim_occluder": [5, 9]})
+
+    def test_scene_declarations_equal_the_default(self):
+        for scene in ("mountain-lake", "alpine-meadow"):
+            spec = json.loads((SCENE.parent / scene / "finish.json").read_text())["_roles"]
+            rs = F.RoleSet(None, spec)   # a build without the meadow's path role: its declaration is unused
+            for k in ("flat", "continuous", "groups"):
+                self.assertEqual(getattr(rs, k), getattr(F.DEFAULT, k), f"{scene} {k}")
+
+    def test_extra_role_needs_no_finishing_code(self):
+        from lib.roles import table
+        with self.assertRaises(ValueError):
+            table({"bank": 11})
+        with self.assertRaises(ValueError):
+            table({"path": 7})
+        t = table({"path": 11, "moss": 12})
+        rs = F.RoleSet(t, {"path": {"as": "bank"}, "bank": {"groups": ["majority"]}, "moss": {"kind": "flat", "groups": ["majority"]}})
+        self.assertIn(12, rs.flat)
+        self.assertNotIn(11, rs.flat)
+        self.assertEqual(rs.group("majority"), [7, 12])
+        role = np.array([[11, 12, 7]], np.uint8)
+        self.assertEqual(rs.fold(role).tolist(), [[7, 12, 7]])
+        self.assertEqual(rs.ids(["moss", 3]), [12, 3])
+
+
+class SunDisc(unittest.TestCase):
+    def test_disc_and_ring_are_round_symmetric_and_on_sky_only(self):
+        for d, rd, H in ((7, 11, 90), (10, 14, 90), (7, 11, 180)):
+            W = H * 16 // 9
+            img = np.zeros((H, W, 3), np.uint8)
+            role = np.zeros((H, W), np.uint8)
+            role[:, :3] = 2                                           # a mountain at the left edge stays untouched
+            s = {"diameter": d, "color": "#fff4d8", "ring": {"diameter": rd, "color": "#f3e2ad"}}
+            out, n = F.sun_disc(img, role, s, H / 180, [0.4, 0.6])
+            for c in ("#fff4d8", "#f3e2ad"):
+                m = (out == hexes(c)[0, 0]).all(-1)
+                ys, xs = np.nonzero(m)
+                box = m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+                self.assertTrue((box == box[::-1]).all() and (box == box[:, ::-1]).all() and (box == box.T).all(), (d, H, c))
+            k = H / 180
+            self.assertEqual(int((out == hexes("#fff4d8")[0, 0]).all(-1).sum()), n - int((out == hexes("#f3e2ad")[0, 0]).all(-1).sum()))
+            self.assertEqual(box.shape[0], round(rd * k))
+            self.assertFalse((out[:, :3] != 0).any())
+            out2, _ = F.sun_disc(img, role, s, H / 180, [0.4, 0.6])
+            self.assertTrue((out == out2).all())
 
 
 if __name__ == "__main__":

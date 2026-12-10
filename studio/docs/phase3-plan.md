@@ -252,7 +252,60 @@ gives both sets of metrics and the decision.
 | --- | --- |
 | B1 | `offsets(i)` and the animation build mode; frame 0 equals the still; determinism checks. A 4 s test at 30 / 15 / 10 fps, finished with today's finishing code. `lib/motion.py` with all metrics. This baseline shows how bad the unmitigated pipeline is. |
 | B2 | Mitigations 1–3 (and 5 if the metrics point there), applied in order and each measured separately. The full 20 s clip, review artefacts, frame-rate decision. Stop for review. |
-| B3 (reserve) | Tuning from review, verify integration, report with every metric and the render-cost projection. |
+| B3 | Cloud cards (B7): build, frame-0 match, the same clip and metrics, the comparison. Then verify integration and the report with every metric and the render-cost projection. |
+
+### B7. Addendum: cloud cards, a first 2.5D test
+
+The wider idea: natural elements as procedural silhouettes with painted shading, on cards at real depths in the
+Blender scene, while the water and ground stay 3D. The clouds are the first test; no other asset is converted.
+
+**What exists today.** The clouds are already flat and emissive, but each layer is *one* plane 26–30 km away, and
+the cloud shapes are cut out of a noise field in its shader (`blender/environment/clouds.py`). Drifting them means
+sliding that field within a fixed plane.
+
+**The card variant.**
+- **One rigid card per cloud.**
+  1. Find the clouds: connected components of the frame-0 cloud mask in each layer; components whose boxes overlap
+     are merged.
+  2. Each cloud gets its own card: a rectangle around it, plus a margin.
+  3. The card runs the layer's own shader, in the card's object coordinates, pinned so that at frame 0 it samples
+     exactly where the layer did. The silhouette and shading are those of the current clouds, attached to the
+     object.
+- **Real depths.** Each card gets its own distance within and around the layer's (a seeded spread). It is scaled,
+  and its position scaled, about the camera, so its projection at frame 0 is unchanged.
+- **Motion.** Drift moves the objects, never the texture, so each cloud translates rigidly. Each cloud's screen speed
+  follows its depth (parallax), and its reflection in the lake follows from the geometry.
+- **Frame 0 matches the approved still.** By construction it should be pixel-identical. Any differences, for
+  example where a card's edge clips a cloud's soft fringe, are counted and shown. Frame 0 stays the gate for both
+  variants.
+
+**What gets compared.** The same clip at the same frame rates, through the same finishing, with:
+- every B4 metric (static stability, flicker per region, explained fraction, water threshold flips);
+- render and finishing seconds per frame (cards add transparent geometry);
+- the code size;
+- a side-by-side crop of a cloud edge and of its reflection.
+
+Shape change (B1's z-slice step) is tested on both variants, if it survives the drift-only review.
+
+**What to expect.** For pure drift, today's layer also translates rigidly, as long as the noise and the band shape
+shift together, so the two may score close on flicker. The cards' advantages are elsewhere: per-cloud depth and
+parallax, clouds that can pass each other, and per-cloud lighting. The test will show whether those are worth the
+extra objects. It is also the pattern the other natural elements would follow.
+
+**Card shading for time of day.** This is a note for later, not built now. Today the lit top is found by sampling
+the density a little *above* each point: where it falls off above, the point is lit. Replacing "above" with the sun's
+direction projected onto the card (a 2D vector per card, from the sun's azimuth and elevation relative to the card's
+position) makes:
+- the lit side, a thin rim on the sun-facing edge (like the pine rim) and the shade side follow the sun;
+- the tones themselves keyed to the sky and sun colours of the time of day.
+
+A low sun to one side lights the side edges; at dawn and dusk, cards near the sun get a backlit rim. The current
+look is the special case "light straight up", so frame 0 is unchanged. The report will sketch the node change and
+its parameters.
+
+**Cost to the budget.** The card variant comes after the drift-only baseline and mitigations (B2), so B3 is no longer
+a reserve: it holds the cards, the comparison and the report. The new generator,
+`blender/environment/cloud_cards.py`, is counted in the code metrics.
 
 ### Risks, and what would make us stop
 

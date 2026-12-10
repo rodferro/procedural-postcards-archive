@@ -29,6 +29,7 @@ DEFAULTS = {
     "mottle": 0.0,               # per-vertex wear noise (lightness units): breaks up parallel tone bands
     "mottle_scale": 0.6,         # metres
     "foliage": "#ffffff",        # reference colour for the vertex colours (as in the foliage materials)
+    "role": "bank",              # the ribbon's role (a scene may declare its own, e.g. "path", in recipe "roles")
     "stones": None,              # {"per_m", "size": [min, max], "offset": [min, max] metres beyond the edge, "squash",
                                  #  "jitter", "until": share of the length}: small rocks alongside the path
 }
@@ -145,7 +146,7 @@ def build(params, rng, col, component, material, grounds, stone_mat=None):
     colors = (lum * wear[:, None])[..., None] * np.asarray(ref)[None, None, :]
     me = util.mesh_data("path", verts, faces, colors.reshape(-1, 3))
     me.materials.append(material)
-    o = util.obj("path", me, col, component, "bank")
+    o = util.obj("path", me, col, component, p["role"])
     stats = {"samples": int(len(C)), "length_m": round(float(S[-1]), 1)}
     if p["stones"] and stone_mat is not None:   # drawn last, so paths without stones keep their random stream
         stats["stones"] = _stones(p["stones"], rng, C, N, S, hl, hr, trees, util, col, component, stone_mat)

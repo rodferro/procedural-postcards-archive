@@ -42,7 +42,7 @@
   },
   "approved": {
     "recipe": "recipe.json",
-    "source_build": "finish-verify-1d-pin (from passes-verify-1d-pin); reviewed as finish-1d-r6b",
+    "source_build": "finish-verify-1d-pin (from passes-verify-1d-pin); reviewed as finish-1d-r6b; Phase 3 A: F3n-1d re-pinned from finish-verify-p3a-pre, 640 again from finish-p3a-sun4 (thinner ring) (sun_disc; only sun-region pixels changed)",
     "finish": {
       "F0-native-320": "0f4a9975dfbb9e476ee8e923635a54654587177aabfa1a21f7d833c2801dc4c5",
       "F0-native-640": "f85785e0d43f1561e021a00546e3906ebcdc12905ee014ced945a588cdf7b48e",
@@ -60,10 +60,10 @@
       "F3-native-640": "524c92e507d63d48079e194532ce6849c54e02eacfcd5f66f5bd2b01e27e9309",
       "F3-ss-320": "392d2616bb923e5c8425561ef9ea00c6840e115ec0d1256c4a19cf2b0f66b1ef",
       "F3-ss-640": "b136d866f50d41f51b48dac94c3f544ee6beffd7d219233ae062bd67ed83279b",
-      "F3n-1d-native-320": "c0323375190b8083eab3d39e17336855f8a54d44f111b38b8bda2de388c81ffb",
-      "F3n-1d-native-640": "00cffab8cfb6e3df7d3994e54d2b0c18a5572b2716af4005d27c368106a00378",
-      "F3n-1d-ss-320": "082c7828bdbd64f00ebad816bfc02b01cbac425a55edaff52fde2c8b4a14fd28",
-      "F3n-1d-ss-640": "3846bd8683826b9b7c488b4f1f27efe4808674090c25e4866136827cf91c197e",
+      "F3n-1d-native-320": "16561e5d2e1ee122229ec9bf28a53c17cf9919c75aefb50eeee079d59b913e67",
+      "F3n-1d-native-640": "4b7b138af345d030bfd2f3fa81c01dd13909f0aa4f49d7f8a2f3b8179267f127",
+      "F3n-1d-ss-320": "a59b1397820d24984c1b9e1a0f1ce270f0282a0261461c7b8ea8ab3cf6a149c7",
+      "F3n-1d-ss-640": "318dbc446db1ea70d403b66805c3b413b1d44f2ffae7a82a59267b9fdc66b3c2",
       "F3n-native-320": "cebf6086b0fe5c4da3371c4cf545b921af6719e983a734d1780804cbda0fc8c7",
       "F3n-native-640": "31cf18b170766b4e404ae0f3859228a92867b889a82c506a1a3fe461a6e1bb6c",
       "F3n-ss-320": "15a0088e4972eb30cc3c588772ef7875db15d58e50ffc609b77294f5196800ca",
@@ -85,6 +85,10 @@
       "rim_min_px": {
         "F3n-1d-ss-640": 300,
         "F3n-1d-ss-320": 140
+      },
+      "sun_disc_min_px": {
+        "F3n-1d-ss-640": 300,
+        "F3n-1d-ss-320": 80
       }
     },
     "role_agreement_min": 0.9

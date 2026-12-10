@@ -1,6 +1,9 @@
 {
   "scene": "alpine-meadow",
   "title": "Alpine meadow, summer morning (Phase 2)",
+  "roles": {
+    "path": 11
+  },
   "seeds": {
     "scene": 4021,
     "overrides": {}
@@ -297,6 +300,7 @@
     "edge_wander": 2.5
   },
   "path": {
+    "role": "path",
     "screen_points": [
       [
         0.38,

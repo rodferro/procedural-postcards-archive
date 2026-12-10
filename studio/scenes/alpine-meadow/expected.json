@@ -9,7 +9,7 @@
   "baselines": {},
   "approved": {
     "recipe": "recipe.json",
-    "source_build": "finish-verify-p2-pin (from passes-verify-p2-pin); reviewed as finish-s3g",
+    "source_build": "finish-verify-p2-pin (from passes-verify-p2-pin); reviewed as finish-s3g; Phase 3 A: M1 re-pinned from finish-verify-p3a-pre, 640 again from finish-p3a-sun4 (thinner ring) (sun_disc; only sun-region pixels changed)",
     "finish": {
       "F0-native-320": "e3c6034b85b803715575d610cd3c9fe2b7ac35fe6bc5db485d8bdaecc1b766a6",
       "F0-native-640": "36e03faeae0e943c217ccd876dd81cb50ead78e07805a5f65d9bc6e24be7a6e6",
@@ -35,10 +35,10 @@
       "F3n-native-640": "0476c4c0737820d90b20ce131f2d84828a0ee994791759cb0cf63534e6c72846",
       "F3n-ss-320": "c7a5a45ae4eedb707d6845711e7282fc658b27dd621cf5bf0eff37a29962279e",
       "F3n-ss-640": "3e341b97c28ffd2c32247bc7568a350ad460b4bdc5effc28b8676c931ba33b87",
-      "M1-native-320": "d9a8b5f610c43a7ee1f7fd90c3a4a147575255e64b88f7edb399853fc805f6f7",
-      "M1-native-640": "df8ad530422df372ced70a0e657a80997e2a6d47e2d4ebcda519142c6f574a23",
-      "M1-ss-320": "e1695bf3fd3d6eda01ae252e4ab614d2b8f0edf9b7d383469b377327aa1ead87",
-      "M1-ss-640": "b9651bb4c0c6e2ee40c89658e1d5f0e50cf35568960561515cb58e085b45a53b"
+      "M1-native-320": "216eac38a123974b3ee4f97beb1c4267dabb8c1aeed73dcf38ff72ba34695c87",
+      "M1-native-640": "c68cc643d075324fe8f1b5d08a031ff6b81ca8862113037f1af31fbedc51dfb4",
+      "M1-ss-320": "527848d395273f11919c4e6a184ee2d2ed3760a308769184d69d3a3151ff8ea3",
+      "M1-ss-640": "b02e5e08e081a270f2c6a33375aed320638ff30ff5662ef04773e8ef22acb797"
     }
   },
   "checks": {
@@ -52,6 +52,10 @@
       "rim_min_px": {
         "M1-ss-640": 170,
         "M1-ss-320": 80
+      },
+      "sun_disc_min_px": {
+        "M1-ss-640": 500,
+        "M1-ss-320": 120
       }
     },
     "role_agreement_min": 0.9
