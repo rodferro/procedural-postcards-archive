@@ -99,13 +99,15 @@ def labelled(panels, cols, title, path, bg="#101820"):
 
 def preview_sheet(out, sdir, recipe):
     (out / "reviews").mkdir(exist_ok=True)
-    ref = Image.open(sdir / "reference/webgl-320x180.png").convert("RGB")
     D = (1280, 720)
-    panels = [(ref.resize(D, Image.NEAREST), "WebGL reference 320x180 (nearest x4)")]
+    panels = []
+    if (sdir / "reference/webgl-320x180.png").exists():   # scenes without a WebGL original have no reference
+        ref = Image.open(sdir / "reference/webgl-320x180.png").convert("RGB")
+        panels.append((ref.resize(D, Image.NEAREST), "WebGL reference 320x180 (nearest x4)"))
     for w, h in recipe["render"]["preview_sizes"]:
         im = Image.open(out / f"raw/preview-{w}x{h}.png").convert("RGB")
         panels.append((im.resize(D, Image.NEAREST), f"Blender raw {w}x{h} (nearest x{1280 // w}), no finishing"))
-    labelled(panels, 2, "Mountain lake: milestone 1A preview", out / "reviews/preview-sheet.png")
+    labelled(panels, 2, f"{recipe.get('title', sdir.name)}: preview", out / "reviews/preview-sheet.png")
 
 
 def pine_sheets(out, rep):
