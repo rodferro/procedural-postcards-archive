@@ -242,5 +242,28 @@ class SunDisc(unittest.TestCase):
             self.assertTrue((out == out2).all())
 
 
+
+class Animation(unittest.TestCase):
+    def test_offsets_are_a_pure_function_of_the_frame_and_zero_at_frame_0(self):
+        from lib import animate
+        cfg = animate.config("mountain-lake")
+        o0 = animate.offsets(cfg, 1187, 0)
+        self.assertTrue(all(v == 0.0 for v in o0.values()))
+        long = animate.drift_table(cfg, 1187, 30)
+        for i in (1, 37, 119):
+            self.assertEqual(animate.offsets(cfg, 1187, i), animate.offsets(cfg, 1187, i, long))   # alone = in sequence
+        xs = [animate.offsets(cfg, 1187, i)["clouds0.x"] for i in range(0, 300, 3)]
+        self.assertTrue(all(b < a for a, b in zip(xs, xs[1:])))         # the drift never reverses
+        g = [animate.offsets(cfg, 1187, i)["water.glitter.x"] for i in range(13)]
+        self.assertEqual(len(set(g[:6])), 1); self.assertNotEqual(g[5], g[6])   # 5 Hz steps at 30 fps
+
+    def test_flicker_and_motion_match(self):
+        from lib import motion
+        a = np.zeros((3, 5), np.int64); b = a.copy(); b[1, 2] = 7
+        self.assertTrue(motion.matched(np.roll(b, 1, 1), b, [(0, 1)])[1, 3])   # moved right by one: explained
+        self.assertFalse(motion.matched(b, a, [(0, 1)])[1, 2])                # appeared in place: not explained
+        self.assertEqual(sorted(motion.components(np.array([[1, 1, 0, 1], [0, 0, 0, 1]], bool)).tolist()), [2, 2])
+
+
 if __name__ == "__main__":
     unittest.main()

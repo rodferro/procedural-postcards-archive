@@ -5,6 +5,23 @@ import numpy as np
 from lib.roles import ROLES   # noqa: F401  (semantic roles, shared with finishing)
 
 AOVS = False   # set by the `passes` mode: materials add custom AOV outputs (kept out of preview builds)
+ANIM = None    # set to {} by the `anim` mode (Phase 3): {key: (node tree, node name, frame-0 value)} of animated inputs
+
+
+def anim_value(n, key, base):
+    """An input that the `anim` mode sets per frame: a Value node named `anim:<key>` holding `base` (its frame-0
+    value). Outside that mode the plain constant, so stills keep their node graphs."""
+    if ANIM is None:
+        return base
+    node = n.new("ShaderNodeValue", name=f"anim:{key}")
+    node.outputs[0].default_value = base
+    ANIM[key] = (n.tree, node.name, base)
+    return node.outputs[0]
+
+
+def anim_add(n, x, key):
+    """x + an animated offset that is 0 at frame 0 (x itself outside the `anim` mode)."""
+    return x if ANIM is None else n.math("ADD", x, anim_value(n, key, 0.0))
 
 
 def srgb(hex_or_rgb):

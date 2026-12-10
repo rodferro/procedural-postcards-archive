@@ -227,11 +227,16 @@ def role_palettes(img, role, max_colors, min_share, rs=DEFAULT):
     return pals
 
 
-def small_palette(lab, k):
-    """Snap a few accent pixels to k colours of their own (k-means seeded along lightness)."""
+def small_centres(lab, k):
+    """k colours for a few pixels (k-means seeded along lightness)."""
     k = min(k, len(lab))
     order = np.argsort(lab[:, 0], kind="stable")
-    pal = kmeans(lab, lab[order[((np.arange(k) + 0.5) / k * len(order)).astype(int)]].copy())
+    return kmeans(lab, lab[order[((np.arange(k) + 0.5) / k * len(order)).astype(int)]].copy())
+
+
+def small_palette(lab, k, pal=None):
+    """Snap a few accent pixels to k colours of their own (`pal`: given centres, e.g. locked across frames)."""
+    pal = small_centres(lab, k) if pal is None else pal
     return pal[((lab[:, None] - pal[None]) ** 2).sum(-1).argmin(1)]
 
 
@@ -246,14 +251,17 @@ def snap(img, role, protect, pals):
     return out
 
 
-def quantize_role(img, role, r, k, width, keep_err=0.0):
+def quantize_role(img, role, r, k, width, keep_err=0.0, pal=None, far_pal=None, out_pal=None):
+    """A continuous role's own palette (k-means), or `pal` / `far_pal` when given (Phase 3: palettes locked across
+    frames); `out_pal`, a dict, receives the palettes used."""
     m = role == r
     if m.sum() < k:
         return img
     lab = oklab(img[m].astype(float) / 255)
-    order = np.argsort(lab[:, 0], kind="stable")      # luminance-ordered seeds: deterministic, spread along L
-    init = lab[order[((np.arange(k) + 0.5) / k * len(order)).astype(int)]]
-    pal = kmeans(lab, init)
+    if pal is None:
+        order = np.argsort(lab[:, 0], kind="stable")      # luminance-ordered seeds: deterministic, spread along L
+        init = lab[order[((np.arange(k) + 0.5) / k * len(order)).astype(int)]]
+        pal = kmeans(lab, init)
     d = ((lab[:, None] - pal[None]) ** 2).sum(-1)
     o = np.argsort(d, 1)
     p1, p2 = pal[o[:, 0]], pal[o[:, 1]]
@@ -270,7 +278,11 @@ def quantize_role(img, role, r, k, width, keep_err=0.0):
         far = np.sqrt(((lab - p1) ** 2).sum(1)) > keep_err
         if far.any():
             choice = choice.copy()
-            choice[far] = small_palette(lab[far], 3)
+            if far_pal is None:
+                far_pal = small_centres(lab[far], 3)
+            choice[far] = small_palette(lab[far], 3, far_pal)
+    if out_pal is not None:
+        out_pal.update(pal=pal, far_pal=far_pal)
     out = img.copy()
     out[m] = u8(from_oklab(choice))
     return out
@@ -462,7 +474,10 @@ def load(passes_dir, name):
     return u8(to_display(d["combined"])), d["role"], acc
 
 
-def finish(passes_dir, preset, res, source, cache, tg, sun=None, rs=DEFAULT):
+def finish(passes_dir, preset, res, source, cache, tg, sun=None, rs=DEFAULT, trace=None, lock=None):
+    """One finished image. Phase 3 (animation): `trace`, a dict, receives the reduced role map, the protected mask
+    and the image before the continuous palettes (for the stability metrics); `lock`, a dict shared across frames,
+    holds every palette (snap, continuous, accent) the first frame computes, and later frames reuse them."""
     name, f = tg[res][source]
     if name not in cache:
         cache[name] = load(passes_dir, name)
@@ -471,24 +486,42 @@ def finish(passes_dir, preset, res, source, cache, tg, sun=None, rs=DEFAULT):
     info = {"input": name, "factor": f}
     if f > 1:
         img, role, acc = reduce(img, role, acc, f, rs=rs, **preset.get("reduce", {}))
+    if trace is not None:
+        trace["role"] = role
     if preset.get("legacy"):
         return legacy(img, **preset["legacy"]), info
     protect = acc >= preset.get("protect_accent", 0.2)
     info["accent_pixels"] = int(protect.sum())
+    if trace is not None:
+        trace["protect"] = protect
     if preset.get("grade"):
         img = grade(img, role, preset["grade"], rs)
     if preset.get("snap"):
         key = ("pal", json.dumps(preset.get("grade")), json.dumps(preset["snap"]))
+        if lock is not None and key in lock:
+            cache[key] = lock[key]
         if key not in cache:   # palettes come from the supersampled render, so both resolutions share them
             ss_name = max((v["ss"] for v in tg.values() if "ss" in v), key=lambda t: t[1])[0]
-            s_img, s_role, _ = cache.setdefault(ss_name, load(passes_dir, ss_name))
+            if ss_name not in cache:
+                cache[ss_name] = load(passes_dir, ss_name)
+            s_img, s_role, _ = cache[ss_name]
             s_role = rs.fold(s_role)
             if preset.get("grade"):
                 s_img = grade(s_img, s_role, preset["grade"], rs)
             cache[key] = role_palettes(s_img, s_role, preset["snap"]["max_colors"], preset["snap"]["min_share"], rs)
+        if lock is not None:
+            lock.setdefault(key, cache[key])
         img = snap(img, role, protect, cache[key])
+    if trace is not None:
+        trace["pre_continuous"] = img
     for rname, q in (preset.get("continuous") or {}).items():
-        img = quantize_role(img, role, rs.id[rname], q["colors"], q.get("dither_width", 0.0), q.get("keep_err", 0.0))
+        lk = ("cpal", rname, res, json.dumps(q))
+        got = lock.get(lk, {}) if lock is not None else {}
+        used = {} if lock is not None and lk not in lock else None
+        img = quantize_role(img, role, rs.id[rname], q["colors"], q.get("dither_width", 0.0), q.get("keep_err", 0.0),
+                            got.get("pal"), got.get("far_pal"), used)
+        if used:
+            lock[lk] = used
     if preset.get("edge_warp"):
         img, info["edge_warp_px"] = edge_warp(img, role, preset["edge_warp"], res / 320, sun, rs)
     if preset.get("sun_halo") and sun is not None:
@@ -500,7 +533,10 @@ def finish(passes_dir, preset, res, source, cache, tg, sun=None, rs=DEFAULT):
         info.update(st)
     if preset.get("accent_colors") and protect.any():   # protected accents: their own small palette
         img = img.copy()
-        img[protect] = u8(from_oklab(small_palette(oklab(img[protect].astype(float) / 255), preset["accent_colors"])))
+        lab, lk = oklab(img[protect].astype(float) / 255), ("acc", res)
+        if lock is not None and lk not in lock:
+            lock[lk] = small_centres(lab, preset["accent_colors"])
+        img[protect] = u8(from_oklab(small_palette(lab, preset["accent_colors"], lock.get(lk) if lock is not None else None)))
     if preset.get("rim"):
         if sun is None:   # passes built before 1D don't record the sun's screen position
             info["rim_skipped"] = "no sun_screen in the passes manifest"

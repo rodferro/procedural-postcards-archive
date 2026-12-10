@@ -42,6 +42,9 @@ if a.mode == "preview":
 elif a.mode == "passes":
     from blender import passes
     report.update(passes.run(scene, recipe, a.scene_dir, a.out))
+elif a.mode == "anim":
+    from blender import anim
+    report.update(anim.run(scene, recipe, a.scene_dir, a.out))
 elif a.mode == "pines":
     from blender import pine_sheet
     report.update(pine_sheet.run(scene, recipe, a.out))

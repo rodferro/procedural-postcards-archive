@@ -30,7 +30,7 @@ def build(layers, frame, rng, col, component):
         tc = n.new("ShaderNodeTexCoord")
         # local coords in screen-height units, measured from the band's base
         sep = n.new("ShaderNodeSeparateXYZ", {0: tc.outputs["Object"]})
-        u = n.math("DIVIDE", sep.outputs["X"], fh)
+        u = util.anim_add(n, n.math("DIVIDE", sep.outputs["X"], fh), f"clouds{i}.x")   # drift (anim mode only)
         v = n.math("DIVIDE", n.math("SUBTRACT", sep.outputs["Z"], z0), fh)
         off = rng.uniform(-50, 50, 2)
         wob = n.new("ShaderNodeTexNoise", {"W": float(off[0]), "Scale": 3.1, "Detail": 3.0}, noise_dimensions="1D")

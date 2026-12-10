@@ -118,3 +118,56 @@ outputs, all within 0.075 screen heights of the sun:
 | `blender/landscape/path.py` | +2 / −1 | |
 
 The lake's and meadow's scene code is unchanged.
+
+## Part B: lake animation test
+
+### Session B1 (2026-12-10): baseline and fix 1 (palette locking)
+
+**Setup.** Each frame is a pure function of its index:
+- `scenes/mountain-lake/animation.json` holds the motion settings;
+- `lib/animate.py` computes the schedule: drift is a seeded, integrated wind; the glitter steps at 5 Hz;
+- generator hooks (`util.anim_value` / `anim_add`) exist only in the new `anim` Blender mode, so stills keep their
+  node graphs; `blender/anim.py` renders the frames;
+- `lib/motion.py` computes the metrics and review artefacts.
+
+**The clip.** 4 s at 30 fps (120 frames), with the clouds drifting only (2 px/s at 640), plus water ripples,
+streaks and glitter. One `ss-1280` render per frame; the 15 and 10 fps candidates are every 2nd and 3rd frame.
+
+**Frame 0 checks.**
+- The frame-0 render equals the approved still's `ss-1280` render (display image, roles, accents).
+- The finished frame 0 equals the approved F3n-1d hashes at 320 and 640, both unlocked and locked.
+
+**Results**, in changes and flickers per 1000 region px per second, at 640 and 30 fps:
+
+| Region | Baseline changes | Baseline flicker | Locked changes | Locked flicker | Locked explained |
+| --- | --- | --- | --- | --- | --- |
+| static | 419 | 203 | 146 | 75 | (target 0) |
+| sun | 1294 | 420 | 2.5 | 0.5 | |
+| sky | 10343 | 3520 | 109 | 18 | 0.35 (0.64 any neighbour) |
+| cloud | 2817 | 1141 | 833 | 336 | 0.31 (0.68) |
+| water | 27240 | 1550 | 866 | 238 | 0.72 (0.82) |
+
+- **Water categories:**
+  - baseline: motion 0.3%, threshold flips 98%;
+  - locked: motion 72%, threshold flips 24%, other 3.5%.
+- **Static pixels ever changed** at 640: 8,523 in the baseline, 3,811 locked. Most are in hill and tree_far.
+
+**Findings.**
+1. **Per-frame palettes are the dominant source of instability.** In the baseline, the whole sky and lake recolour
+   from frame to frame. Locking the palettes cuts sky changes about 100× and water changes about 30×. The sun area
+   goes to almost zero.
+2. **Static regions are not static in the render.** In the raw frames, hills, forest and bank pixels change by ±1
+   level from frame to frame:
+   - 4–6% of their pixels between consecutive frames;
+   - up to 14% over 2 s.
+
+   The cause is that Cycles' sampling noise and/or the denoiser react to what moved elsewhere in the frame.
+   Finishing turns these ±1 changes into palette flips, so palettes alone can't reach zero. This is mitigation 2's
+   territory (static composite, or a render-side change).
+3. **Cloud edges flicker.** The flicker is along the outlines and the lit/shade boundary. Sub-pixel drift plus
+   render noise makes edge pixels toggle (A-B-A), and the explained fraction is only about 0.3. Next to try:
+   mitigation 3 (`edge_warp` moving with the clouds), and a check of the render noise at the edges.
+
+**Cost** (this run shared the machine with other work, so the times are inflated):
+- **Render:** median 9.3 s per frame (`ss-1280`, 16 samples); the same render took 4.4 s in a quiet passes build.
+- **Finishing, both sizes:** 6.5 s per frame unlocked (per-frame k-means), 1.4 s locked.

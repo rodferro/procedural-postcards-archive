@@ -44,6 +44,24 @@ def main():
     v.add_argument("--blender")
     v.add_argument("--allow-blender-mismatch", action="store_true")
     v.add_argument("--skip-baselines", action="store_true", help="only the approved output and checks")
+    an = sub.add_parser("anim", help="Phase 3: render animation frames (scenes/<scene>/animation.json)")
+    an.add_argument("--scene", default="mountain-lake")
+    an.add_argument("--build-id", required=True)
+    an.add_argument("--seconds", type=float, default=4.0)
+    an.add_argument("--frames", type=int, nargs=2, metavar=("FIRST", "END"), help="render only these frames")
+    an.add_argument("--subdir", help="write frames here instead of passes/ (e.g. an isolated re-render)")
+    an.add_argument("--rerender", action="store_true")
+    an.add_argument("--blender"); an.add_argument("--allow-blender-mismatch", action="store_true")
+    af = sub.add_parser("anim-finish", help="Phase 3: finish animation frames")
+    af.add_argument("--scene", default="mountain-lake")
+    af.add_argument("--anim", required=True, help="anim build id")
+    af.add_argument("--tag", required=True)
+    af.add_argument("--preset")
+    af.add_argument("--lock", choices=["frame0"])
+    am = sub.add_parser("anim-metrics", help="Phase 3: stability metrics and review artefacts for finished frames")
+    am.add_argument("--scene", default="mountain-lake")
+    am.add_argument("--anim", required=True)
+    am.add_argument("--tag", required=True)
     a = ap.parse_args()
     if a.cmd == "capture-reference":
         from lib import reference; reference.capture()
@@ -51,6 +69,12 @@ def main():
         from lib import reference; print(json.dumps(reference.verify(), indent=2))
     elif a.cmd == "export":
         from lib import finish; finish.export(a)
+    elif a.cmd == "anim":
+        from lib import animate; animate.run(a)
+    elif a.cmd == "anim-finish":
+        from lib import animate; animate.finish_frames(a)
+    elif a.cmd == "anim-metrics":
+        from lib import motion; motion.run(a)
     elif a.cmd == "verify":
         from lib import verify; sys.exit(verify.run(a))
     elif a.cmd == "finish":

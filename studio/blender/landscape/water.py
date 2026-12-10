@@ -70,6 +70,8 @@ def _band_normal(n, p, rng):
     u = n.math("DIVIDE", pos.outputs["X"], y)                                 # ~ screen x
     v = n.math("DIVIDE", 1.0, n.math("POWER", y, p["band_perspective"]))    # ~ screen rows from the horizon
     off = [float(o) for o in rng.uniform(-100, 100, 4)]
+    from .. import util
+    off = [util.anim_value(n, k, o) for k, o in zip(("water.ripple.x", "water.ripple.y", "water.streak.x", "water.streak.y"), off)]
 
     def nz(rows, width, ox, oy, detail):
         vec = n.new("ShaderNodeCombineXYZ", {0: n.math("ADD", n.math("MULTIPLY", u, rows / width), ox),
@@ -117,7 +119,7 @@ def _glitter(n, p, rng, surface):
     k = n.math("MULTIPLY", core, fade)
     pos = n.new("ShaderNodeSeparateXYZ", {0: geo.outputs["Position"]})
     y = n.math("MAXIMUM", pos.outputs["Y"], 1.0)
-    off = [float(o) for o in rng.uniform(-100, 100, 2)]
+    off = [util.anim_value(n, k, float(o)) for k, o in zip(("water.glitter.x", "water.glitter.y"), rng.uniform(-100, 100, 2))]
     vec = n.new("ShaderNodeCombineXYZ", {0: n.math("ADD", n.math("MULTIPLY", n.math("DIVIDE", pos.outputs["X"], y), g["rows"] / g["stretch"]), off[0]),
                                          1: n.math("ADD", n.math("MULTIPLY", n.math("DIVIDE", 1.0, n.math("POWER", y, p["band_perspective"])), g["rows"]), off[1]),
                                          2: 0.0})

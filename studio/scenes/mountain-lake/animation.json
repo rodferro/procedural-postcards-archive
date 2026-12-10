@@ -1,0 +1,84 @@
+{
+  "_doc": "Phase 3 Part B animation test (lib/animate.py). Offsets from the frame-0 value of each animated input (blender util.anim_value): drift inputs move by rate x D(t), D the integral of the seeded wind (mean 1, so D(t) is about t seconds); step inputs jump by `jump` every 1/hz s. clouds*.x are in screen heights (negative moves the clouds right; 0.0056 is 2 px/s at 640); water offsets are in noise units (ripple rows: negative y moves ripples toward the viewer). Glitter steps at 5 Hz, which divides the 30, 15 and 10 fps candidates evenly. review_crops: [x0, y0, x1, y1] as fractions of the frame (y from the top), for the looped review crops (not part of the motion).",
+  "fps": 30,
+  "chunk": 30,
+  "render": {
+    "size": [
+      1280,
+      720
+    ],
+    "samples": 16
+  },
+  "wind": {
+    "mean": 1.0,
+    "swing": 0.3,
+    "period_s": 9.0
+  },
+  "inputs": {
+    "clouds0.x": {
+      "mode": "drift",
+      "rate": -0.0056
+    },
+    "clouds1.x": {
+      "mode": "drift",
+      "rate": -0.0048
+    },
+    "water.ripple.x": {
+      "mode": "drift",
+      "rate": 0.08
+    },
+    "water.ripple.y": {
+      "mode": "drift",
+      "rate": -0.35
+    },
+    "water.streak.x": {
+      "mode": "drift",
+      "rate": 0.03
+    },
+    "water.streak.y": {
+      "mode": "drift",
+      "rate": -0.12
+    },
+    "water.glitter.x": {
+      "mode": "step",
+      "hz": 5,
+      "jump": 17.31
+    },
+    "water.glitter.y": {
+      "mode": "step",
+      "hz": 5,
+      "jump": 11.87
+    }
+  },
+  "rates": [
+    30,
+    15,
+    10
+  ],
+  "review_crops": {
+    "cloud edges": [
+      0.62,
+      0.1,
+      0.82,
+      0.3
+    ],
+    "glitter": [
+      0.2,
+      0.66,
+      0.34,
+      0.9
+    ],
+    "water": [
+      0.42,
+      0.7,
+      0.62,
+      0.9
+    ],
+    "static (pines, rim, forest)": [
+      0.08,
+      0.5,
+      0.22,
+      0.72
+    ]
+  }
+}
