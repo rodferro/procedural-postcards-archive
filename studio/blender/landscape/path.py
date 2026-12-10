@@ -13,6 +13,7 @@ DEFAULTS = {
     "points": [[0.0, 6.0], [0.0, 200.0]],   # control points [x, y] in metres, from near to far
     "width": 1.4,                # metres across at the near end
     "taper": [0.75, 1.0],        # width narrows to zero over this share of the length (a path running out of sight)
+    "narrow": 1.0,               # width multiplier reached at the far end (linear along the path), on top of perspective
     "wander": 0.6,               # metres of noise bend added to the spline...
     "wander_scale": 25.0,        # ...over this length along the path
     "edge": 0.18,                # ragged edges: share of the half-width...
@@ -23,6 +24,8 @@ DEFAULTS = {
     "centre": 1.25,              # vertex-colour lightness of the worn centre...
     "rim": 0.7,                  # ...and of the edges (the material's tones pick them up)
     "foliage": "#ffffff",        # reference colour for the vertex colours (as in the foliage materials)
+    "stones": None,              # {"per_m", "size": [min, max], "offset": [min, max] metres beyond the edge, "squash",
+                                 #  "jitter", "until": share of the length}: small rocks alongside the path
 }
 
 
@@ -68,7 +71,7 @@ def centreline(p, seed):
     C = C + N * (p["wander"] * 2 * (noise.value1(S / p["wander_scale"], seed) - 0.5))[:, None]
     u = S / S[-1]
     a, b = p["taper"]
-    half = 0.5 * p["width"] * (1 - noise.smoothstep(a, b, u))
+    half = 0.5 * p["width"] * (1 - noise.smoothstep(a, b, u)) * (1 + (p["narrow"] - 1) * u)
     esc = p["edge_scale"] * (1 + C[:, 1] / 60.0)          # raggedness keeps a similar size on screen
     hl = half * (1 + p["edge"] * 2 * (noise.value1(S / esc, seed + 7) - 0.5))
     hr = half * (1 + p["edge"] * 2 * (noise.value1(S / esc, seed + 13) - 0.5))
@@ -102,7 +105,13 @@ def drape(trees, xy, top=5000.0):
     return z
 
 
-def build(params, rng, col, component, material, grounds):
+def ground_sampler(objs):
+    """Height of the given ground meshes under (x, y): for placing things on any ground generator's surface."""
+    trees = _bvh(objs)
+    return lambda x, y: drape(trees, np.stack([np.atleast_1d(x), np.atleast_1d(y)], 1))
+
+
+def build(params, rng, col, component, material, grounds, stone_mat=None):
     """Returns (object, inside(x, y) -> bool array, stats)."""
     from .. import util
     p = resolve(params)
@@ -126,7 +135,50 @@ def build(params, rng, col, component, material, grounds):
     me = util.mesh_data("path", verts, faces, colors.reshape(-1, 3))
     me.materials.append(material)
     o = util.obj("path", me, col, component, "bank")
-    return o, _inside_fn(C, hl, hr), {"samples": int(len(C)), "length_m": round(float(S[-1]), 1)}
+    stats = {"samples": int(len(C)), "length_m": round(float(S[-1]), 1)}
+    if p["stones"] and stone_mat is not None:   # drawn last, so paths without stones keep their random stream
+        stats["stones"] = _stones(p["stones"], rng, C, N, S, hl, hr, trees, util, col, component, stone_mat)
+    return o, _inside_fn(C, hl, hr), stats
+
+
+def _stones(st, rng, C, N, S, hl, hr, trees, util, col, component, material):
+    """Small faceted rocks just beyond the path's edges (the rock mesh is the bank generator's: a jittered, squashed
+    8x4 ring sphere, sunk into the ground), denser near the camera."""
+    until = st.get("until", 0.6) * S[-1]
+    ns = int(until * st["per_m"])
+    seg, ring = 8, 4
+    V, F, Cc = [], [], []
+    for _ in range(ns):
+        s_ = float(until * (1 - rng.power(1.6)))          # skewed toward the near end
+        j = int(np.searchsorted(S, s_))
+        j = min(j, len(S) - 1)
+        side = 1.0 if rng.random() < 0.5 else -1.0
+        r = float(rng.uniform(*st["size"])) / 2 * (1 + C[j, 1] / 80.0)    # a little larger far away, to stay visible
+        off = (hr[j] if side > 0 else hl[j]) + float(rng.uniform(*st["offset"])) + r * 0.5
+        x, y = C[j] + N[j] * side * off
+        z0 = float(drape(trees, np.array([[x, y]]))[0])
+        if np.isnan(z0):
+            continue
+        th = np.linspace(0, 2 * np.pi, seg, endpoint=False) + rng.uniform(0, 1)
+        ph = np.linspace(0.1, 0.8, ring) * np.pi / 2
+        rr = 1 + rng.uniform(-st["jitter"], st["jitter"], (ring, seg))
+        vx = r * np.cos(ph)[:, None] * np.cos(th)[None] * rr
+        vy = r * np.cos(ph)[:, None] * np.sin(th)[None] * rr * 0.8
+        vz = r * st["squash"] * np.sin(ph)[:, None] * np.ones(seg)[None] * rr
+        top = np.array([[0.0, 0.0, r * st["squash"]]])
+        v = np.concatenate([np.stack([vx, vy, vz], -1).reshape(-1, 3), top]) + [x, y, z0 - 0.25 * r * st["squash"]]
+        base = sum(len(a) for a in V)
+        f = [[a * seg + b, a * seg + (b + 1) % seg, a * seg + (b + 1) % seg + seg] for a in range(ring - 1) for b in range(seg)]
+        f += [[a * seg + b, a * seg + (b + 1) % seg + seg, a * seg + b + seg] for a in range(ring - 1) for b in range(seg)]
+        f += [[(ring - 1) * seg + b, (ring - 1) * seg + (b + 1) % seg, ring * seg] for b in range(seg)]
+        V.append(v); F.append(np.array(f) + base)
+        Cc.append(np.full((len(v), 3), float(rng.uniform(0.85, 1.15))))
+    if not V:
+        return 0
+    me = util.mesh_data("path_stones", np.concatenate(V), np.concatenate(F), np.concatenate(Cc))
+    me.materials.append(material)
+    util.obj("path_stones", me, col, component, "rock")
+    return len(V)
 
 
 def _inside_fn(C, hl, hr, margin=0.0):

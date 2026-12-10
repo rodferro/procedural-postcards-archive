@@ -26,10 +26,10 @@
     "glow_strength": 0.22,
     "glow_tightness": 20.0,
     "disc": "#fff4d8",
-    "disc_deg": 1.6,
+    "disc_deg": 2.1,
     "fill": 0.7,
-    "sun_azimuth_deg": -12.0,
-    "sun_elevation_deg": 12.0,
+    "sun_azimuth_deg": -3.0,
+    "sun_elevation_deg": 13.5,
     "sun_color": "#ffc48a",
     "sun_strength": 4.6,
     "sun_angle_deg": 0.8,
@@ -96,7 +96,7 @@
       "kind": "ridged",
       "scale": 3000,
       "octaves": 7,
-      "amplitude": 1750,
+      "amplitude": 2200,
       "rise": [
         8000,
         10500
@@ -109,11 +109,11 @@
         {
           "x": -2600,
           "y": 12500,
-          "height": 2900,
+          "height": 2600,
           "radius": 6000,
-          "power": 1.7,
+          "power": 1.6,
           "arms": 5,
-          "arm_depth": 0.3,
+          "arm_depth": 0.42,
           "arm_phase_deg": 35,
           "skew": [
             0.1,
@@ -123,11 +123,11 @@
         {
           "x": 2400,
           "y": 13600,
-          "height": 3200,
+          "height": 3000,
           "radius": 6500,
-          "power": 1.8,
+          "power": 1.7,
           "arms": 4,
-          "arm_depth": 0.28,
+          "arm_depth": 0.4,
           "arm_phase_deg": 10,
           "skew": [
             -0.12,
@@ -135,7 +135,7 @@
           ]
         }
       ],
-      "warp": 900,
+      "warp": 1200,
       "lean": [
         90,
         0.3
@@ -145,7 +145,7 @@
       "rock": "#46526c",
       "rock_light": "#8a97b2",
       "snow": "#eef3fb",
-      "snow_line_m": 2150,
+      "snow_line_m": 1750,
       "patch_scale": 0.0009
     },
     "hills": {
@@ -167,18 +167,18 @@
       ],
       "landmarks": [
         {
-          "x": -1300,
-          "y": 2200,
-          "height": 420,
-          "radius": 1600,
-          "power": 1.3
+          "x": -1700,
+          "y": 2000,
+          "height": 560,
+          "radius": 1300,
+          "power": 1.25
         },
         {
-          "x": 1900,
-          "y": 2600,
-          "height": 380,
-          "radius": 1500,
-          "power": 1.3
+          "x": 1800,
+          "y": 2400,
+          "height": 520,
+          "radius": 1300,
+          "power": 1.25
         }
       ]
     },
@@ -192,18 +192,18 @@
       "extent": [
         -900,
         900,
-        38,
+        26,
         1600
       ],
       "cell": 4,
       "kind": "fbm",
-      "scale": 110,
+      "scale": 200,
       "octaves": 5,
-      "amplitude": 28,
+      "amplitude": 18,
       "base": 0.42,
       "rise": [
-        38,
-        260
+        26,
+        300
       ],
       "shore": [
         300,
@@ -220,7 +220,7 @@
   },
   "bank": {
     "y_back": 6.0,
-    "edge_y": 44.0,
+    "edge_y": 30.0,
     "top_z": 0.5,
     "soil": "#4a3e22",
     "grass": "#5f8f38",
@@ -231,7 +231,7 @@
     "grass_width": 0.1,
     "moss": "#55602c",
     "tufts": {
-      "per_m": 3.0,
+      "per_m": 1.5,
       "blades": [
         8,
         18
@@ -258,7 +258,7 @@
       ],
       "depth": [
         1.0,
-        30.0
+        20.0
       ]
     },
     "stones": {
@@ -269,7 +269,7 @@
       ],
       "depth": [
         2.0,
-        30.0
+        20.0
       ],
       "squash": 0.7,
       "jitter": 0.18
@@ -317,13 +317,30 @@
     ],
     "width": 1.5,
     "taper": [
-      0.8,
+      0.6,
       1.0
     ],
     "wander": 0.5,
     "wander_scale": 20.0,
     "edge": 0.2,
-    "edge_scale": 1.0
+    "edge_scale": 1.0,
+    "centre": 1.35,
+    "rim": 0.45,
+    "narrow": 0.45,
+    "stones": {
+      "per_m": 0.16,
+      "size": [
+        0.25,
+        0.6
+      ],
+      "offset": [
+        0.05,
+        0.5
+      ],
+      "squash": 0.7,
+      "jitter": 0.2,
+      "until": 0.5
+    }
   },
   "vegetation": {
     "material": {
@@ -353,7 +370,7 @@
     ],
     "scattered": [
       {
-        "variants": 6,
+        "variants": 10,
         "nominal_height": 20.0,
         "pine": {
           "whorls": 12,
@@ -367,8 +384,8 @@
           "detail": 1
         },
         "width_range": [
-          0.22,
-          0.32
+          0.2,
+          0.34
         ],
         "name": "groups",
         "representation": "full",
@@ -385,7 +402,7 @@
             ],
             "spacing": 3.5,
             "density_scale": 25,
-            "threshold": 0.55,
+            "threshold": 0.6,
             "height": [
               8,
               14
@@ -399,7 +416,7 @@
             ],
             "spacing": 4.0,
             "density_scale": 30,
-            "threshold": 0.54,
+            "threshold": 0.57,
             "height": [
               9,
               17
@@ -413,13 +430,43 @@
             ],
             "spacing": 4.5,
             "density_scale": 35,
-            "threshold": 0.52,
+            "threshold": 0.54,
             "height": [
               10,
               19
             ]
           }
-        ]
+        ],
+        "vary": {
+          "whorls": [
+            9,
+            16
+          ],
+          "lean": [
+            -0.05,
+            0.06
+          ],
+          "crown_base": [
+            0.04,
+            0.18
+          ],
+          "taper": [
+            0.8,
+            1.3
+          ],
+          "asymmetry": [
+            0.05,
+            0.3
+          ],
+          "droop": [
+            0.2,
+            0.4
+          ],
+          "skirt": [
+            0.0,
+            0.35
+          ]
+        }
       },
       {
         "variants": 14,
@@ -459,7 +506,37 @@
               20
             ]
           }
-        ]
+        ],
+        "vary": {
+          "whorls": [
+            9,
+            16
+          ],
+          "lean": [
+            -0.05,
+            0.06
+          ],
+          "crown_base": [
+            0.04,
+            0.18
+          ],
+          "taper": [
+            0.8,
+            1.3
+          ],
+          "asymmetry": [
+            0.05,
+            0.3
+          ],
+          "droop": [
+            0.2,
+            0.4
+          ],
+          "skirt": [
+            0.0,
+            0.35
+          ]
+        }
       }
     ],
     "path_clearance": 6.0,
@@ -469,7 +546,7 @@
         "distance": 60.0,
         "top": 0.66,
         "pine": {
-          "whorls": 12,
+          "whorls": 15,
           "width": 0.26,
           "tooth": 0.4,
           "whorl_jitter": 0.5,
@@ -477,7 +554,10 @@
           "droop": 0.3,
           "foliage": "#548f5a",
           "inner_shade": 0.72,
-          "detail": 1
+          "detail": 1,
+          "lean": 0.03,
+          "crown_base": 0.06,
+          "taper": 1.1
         }
       },
       {
@@ -485,7 +565,7 @@
         "distance": 66.0,
         "top": 0.6,
         "pine": {
-          "whorls": 12,
+          "whorls": 10,
           "width": 0.24,
           "tooth": 0.4,
           "whorl_jitter": 0.5,
@@ -493,7 +573,11 @@
           "droop": 0.3,
           "foliage": "#548f5a",
           "inner_shade": 0.72,
-          "detail": 1
+          "detail": 1,
+          "lean": -0.04,
+          "crown_base": 0.14,
+          "taper": 0.85,
+          "asymmetry": 0.25
         }
       },
       {
@@ -509,7 +593,69 @@
           "droop": 0.3,
           "foliage": "#548f5a",
           "inner_shade": 0.72,
-          "detail": 1
+          "detail": 1,
+          "lean": 0.05,
+          "crown_base": 0.1,
+          "taper": 1.25,
+          "skirt": 0.3
+        }
+      },
+      {
+        "screen_x": 0.7,
+        "distance": 78.0,
+        "top": 0.6,
+        "pine": {
+          "whorls": 13,
+          "width": 0.25,
+          "tooth": 0.4,
+          "whorl_jitter": 0.5,
+          "top_spike": 0.08,
+          "droop": 0.3,
+          "foliage": "#548f5a",
+          "inner_shade": 0.72,
+          "detail": 1,
+          "lean": -0.03,
+          "crown_base": 0.08,
+          "taper": 1.15
+        }
+      },
+      {
+        "screen_x": 0.745,
+        "distance": 70.0,
+        "top": 0.66,
+        "pine": {
+          "whorls": 16,
+          "width": 0.28,
+          "tooth": 0.4,
+          "whorl_jitter": 0.5,
+          "top_spike": 0.08,
+          "droop": 0.3,
+          "foliage": "#548f5a",
+          "inner_shade": 0.72,
+          "detail": 1,
+          "lean": 0.02,
+          "crown_base": 0.05,
+          "taper": 0.95,
+          "asymmetry": 0.22
+        }
+      },
+      {
+        "screen_x": 0.78,
+        "distance": 86.0,
+        "top": 0.56,
+        "pine": {
+          "whorls": 10,
+          "width": 0.22,
+          "tooth": 0.4,
+          "whorl_jitter": 0.5,
+          "top_spike": 0.08,
+          "droop": 0.3,
+          "foliage": "#548f5a",
+          "inner_shade": 0.72,
+          "detail": 1,
+          "lean": 0.06,
+          "crown_base": 0.16,
+          "taper": 1.3
         }
       }
     ]
@@ -695,24 +841,24 @@
     "sun_warm": {
       "color": "#d9a865",
       "from": 0.6,
-      "near_deg": 30,
+      "near_deg": 40,
       "steps": 3,
       "base": 0.0,
       "amounts": {
         "far_range": [
-          0.22,
+          0.24,
           0.45
         ],
         "hills": [
-          0.1,
-          0.55
+          0.2,
+          0.45
         ],
         "forest": 0.15,
         "grass": 0.2,
         "stones": 0.25,
-        "meadow": 0.15,
-        "scattered": 0.2,
-        "path": 0.15
+        "meadow": 0.25,
+        "scattered": 0.25,
+        "path": 0.2
       }
     },
     "stones": {
@@ -746,6 +892,20 @@
         0.62,
         0.76,
         0.9
+      ],
+      "value_patches": [
+        {
+          "scale": 0.01,
+          "squash": 0.5,
+          "threshold": 0.5,
+          "amount": 0.32
+        },
+        {
+          "scale": 0.025,
+          "squash": 0.5,
+          "threshold": 0.58,
+          "amount": -0.14
+        }
       ]
     },
     "scattered": {
@@ -764,14 +924,16 @@
     "path": {
       "foliage": "#ffffff",
       "palette": [
-        "#6b5a3c",
-        "#8c7650",
-        "#b09a6c"
+        "#5a4a30",
+        "#7d6844",
+        "#a08a5e",
+        "#c2ad7f"
       ],
       "stops": [
         0.0,
-        0.5,
-        0.75
+        0.45,
+        0.62,
+        0.8
       ],
       "w_light": 0.3,
       "w_color": 0.55,
@@ -803,6 +965,37 @@
         ],
         "samples": 16
       }
+    ]
+  },
+  "wildflowers": {
+    "y_range": [
+      6.0,
+      160.0
+    ],
+    "spacing": 0.18,
+    "density_scale": 8.0,
+    "threshold": 0.57,
+    "falloff": [
+      25.0,
+      160.0
+    ],
+    "colors": [
+      [
+        "#f2d64b",
+        3.0
+      ],
+      [
+        "#f4f1e6",
+        1.0
+      ],
+      [
+        "#a77fd6",
+        2.0
+      ],
+      [
+        "#e88bb2",
+        1.2
+      ]
     ]
   }
 }

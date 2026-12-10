@@ -6,11 +6,12 @@ import numpy as np
 from lib.streams import resolve
 from blender import util
 from blender.landscape import terrain, bank, path
-from blender.environment import sky, clouds, style, looks
+from blender.environment import sky, clouds, style, looks, atmosphere
+from blender.assets import wildflowers
 from blender.placement.frame import Frame
 
 STREAMS = ["terrain.far_range", "terrain.hills", "terrain.meadow", "landscape.bank", "landscape.path",
-           "environment.clouds", "vegetation.scattered", "vegetation.placed", "vegetation.framing", "vegetation.forest"]
+           "environment.clouds", "vegetation.scattered", "vegetation.placed", "vegetation.framing", "vegetation.forest", "assets.wildflowers"]
 
 
 def build(scene, r):
@@ -57,9 +58,16 @@ def build(scene, r):
     pp = dict(r["path"])
     pp["points"] = [[frame.x(sx, D), D] for sx, D in pp.pop("screen_points")]
     pm_ = looks.pine_material("path", st, st["path"], haze, warm("path"))   # a foliage-style material: tones by light and vertex colour
-    _, on_path, stats["path"] = path.build(pp, rng["landscape.path"], land, "landscape.path", pm_, [ground, meadow])
-    stones = [o for o in land.objects if o.get("studio_role") == "rock"]
+    stones = [o for o in land.objects if o.get("studio_role") == "rock"]   # the bank's, before the path adds its own
+    _, on_path, stats["path"] = path.build(pp, rng["landscape.path"], land, "landscape.path", pm_, [ground, meadow], stm)
     stats["path"].update(path.carve([grass] + stones, on_path))
+
+    # wildflower drifts over both grounds, off the path
+    fl, n, shader, out = wildflowers.material()
+    atmosphere.apply(n, shader, out, haze)
+    _, stats["wildflowers"] = wildflowers.build(r["wildflowers"], rng["assets.wildflowers"], frame,
+                                                path.ground_sampler([ground, meadow]), land, "assets.wildflowers", fl,
+                                                exclude=lambda x, y: on_path(x, y, 0.1))
 
     # forest on the hills (none on the low meadow floor: `min_ground`)
     fm = looks.pine_material("canopy", st, st["canopy"]["material"], haze, warm("forest"))

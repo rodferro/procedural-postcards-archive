@@ -6,6 +6,7 @@ arguments; nothing here knows a particular picture. `st` is the recipe's `style`
 pre-1A.2 physically shaded look); `warm` is a `(sun_warm params, amount)` pair or None; `haze` the atmosphere."""
 import numpy as np
 from blender import util
+from blender.noise import check_threshold as noise_check
 from blender.assets import pine, canopy
 from blender.environment import atmosphere, style
 from blender.placement import scatter
@@ -45,7 +46,8 @@ def mountain_material(name, lk, st, sf, haze, warm=None):
 def patch_material(name, hk, st, sh_, haze, warm=None):
     """Ground covered in patches (forested hills, meadows): banded noise picks between flat tones, hazed with
     distance. `hk`: `patch_scale`, `depth_squash`, `forest`, `forest_light`; `sh_` the style section (`shade`,
-    `patch`, `palette`, `stops`). Returns the material and the light-bake `shade` (None without a style)."""
+    `patch`, `palette`, `stops`, optional `value_patches`: [{scale (1/m), squash, threshold, amount, detail}], flat
+    steps of the light value from large noise, e.g. cloud shadows). Returns the material and the light-bake `shade`."""
     m, n = util.material(name)
     geo = n.new("ShaderNodeNewGeometry")
     mp = n.new("ShaderNodeMapping", {"Vector": geo.outputs["Position"], "Scale": (hk["patch_scale"], hk["patch_scale"] * hk["depth_squash"], hk["patch_scale"] * 2.5)})
@@ -59,6 +61,13 @@ def patch_material(name, hk, st, sh_, haze, warm=None):
         shade = {"light": st["light"], **sh_["shade"]}
         v = n.math("ADD", style.terrain_light(n),
                    n.math("MULTIPLY", n.math("SUBTRACT", pt.outputs["Fac"], 0.5), sh_.get("patch", 0.2)))
+        for lp in sh_.get("value_patches", []):   # Phase 2: cloud shadows (amount > 0) or sunlit patches (< 0)
+            mv = n.new("ShaderNodeMapping", {"Vector": geo.outputs["Position"],
+                                             "Scale": (lp["scale"], lp["scale"] * lp.get("squash", 1.0), 0.0)})
+            nv = n.new("ShaderNodeTexNoise", {"Vector": mv.outputs[0], "Scale": 1.0, "Detail": lp.get("detail", 2.0)},
+                       noise_dimensions="3D")
+            on = n.math("GREATER_THAN", nv.outputs["Fac"], noise_check(lp["threshold"], "value_patches.threshold"))
+            v = n.math("SUBTRACT", v, n.math("MULTIPLY", on, lp["amount"]))
         col = style.tones(n, v, sh_["palette"], sh_["stops"])
         if warm:
             col = style.sun_warm(n, col, v, *warm)
@@ -120,10 +129,13 @@ def pine_material(name, st, sf, haze, warm=None, rim=None, translucency=None):
 def pine_rows(sh, vm, g, material, ground_z, col, component, stats, name="pine", min_z=-0.3):
     """Rows of small pines along bands in depth, instanced from a pool of variants. `sh`: `variants`,
     `nominal_height`, `width_range`, `pine`, `representation`, `x_range`, `rows` ([{name, y, spacing,
-    density_scale, threshold, height}]). Trees whose ground is below `min_z` are skipped. Returns the tree count."""
+    density_scale, threshold, height}]), optional `vary` ({pine parameter: [lo, hi]}, drawn per variant; integer
+    bounds draw integers). Trees whose ground is below `min_z` are skipped. Returns the tree count."""
     pool = []
     for i in range(sh["variants"]):
         params = {**vm, **sh["pine"], "height": sh["nominal_height"], "width": float(g.uniform(*sh["width_range"]))}
+        for k, (lo, hi) in sorted((sh.get("vary") or {}).items()):   # per-variant shape variety (Phase 2)
+            params[k] = int(g.integers(lo, hi + 1)) if isinstance(lo, int) and isinstance(hi, int) else float(g.uniform(lo, hi))
         make = pine.silhouette if sh.get("representation") == "silhouette" else pine.generate
         geo_ = make(params, np.random.default_rng(g.integers(1, 2**63)))
         me = util.mesh_data(f"{name}_far_{i:02d}", geo_["verts"], geo_["faces"], geo_["colors"])

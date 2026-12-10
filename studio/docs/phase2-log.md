@@ -46,3 +46,59 @@ Measured against `9615df8` (Phase 1 approved). The targets are in [phase2-plan.m
 - The massif could be bolder: more height, a lower snow line.
 - The foreground tufts read as dark sprigs; the wildflowers should carry the foreground.
 - The texture change where the foreground ground meets the meadow terrain is softened but still visible.
+
+## Session 2: first candidate
+
+**Done, against the session 1 list and the review notes:**
+- **Sun:** moved to azimuth −3°, elevation 13.5°, clear of the clouds. The disc is larger (2.1°), so it reads
+  rounder through the finishing halo, which is unchanged.
+- **Colour grade:** the meadow's own preset `M1` (configuration in its `finish.json`) is F3n-1d with chroma 0.92
+  and hue shift −2 instead of 0.78 and −6, so the greens stay alpine rather than olive. It also has a 6-colour accent
+  palette for the flowers. It is the meadow's export default.
+- **Massif:** a wider ridged range with deeper arêtes (`arm_depth` 0.4), more ridged noise (amplitude 2200, warp
+  1200), and a lower snow line (1750 m). The left hill is lower and set apart, so the mountains' foot shows above its
+  forested crest.
+- **Wildflowers:** `blender/assets/wildflowers.py`, the second new generator (95 lines).
+  - Drifts from `scatter.area`, each mostly one colour (yellow, white, violet, pink), with strays.
+  - Camera-facing heads sized in target pixels, written to the accent AOV, so finishing protects them.
+  - They carry the foreground and hide the seam between the foreground strip and the meadow terrain.
+- **Pine variety:** `looks.pine_rows` takes an optional `vary` (whorls, lean, crown base, taper, asymmetry, droop,
+  skirt, drawn per variant). The hand-placed groups set these per tree.
+- **Middle meadow:** `looks.patch_material` takes optional `value_patches`: flat steps of the light value from large
+  noise, used for cloud shadows and sunlit patches. The foreground strip now ends at 30 m instead of 44 m, so the
+  shaded meadow terrain covers more of the middle distance. (It had been the strip's two flat tones that made the
+  plane look flat.)
+- **Path:** a 4-tone palette with dark edges and a light worn centre, `narrow` 0.45 (narrowing on top of
+  perspective), and small stones along its edges. The stone mesh code is copied from the bank generator's
+  (about 15 lines); reusing it directly would have meant changing `bank.py`.
+- **Warmth on the sun-facing slopes:** `sun_warm` reaches 40° from the sun, with more warmth on the meadow, hills and
+  pines. The far range is held at 0.24, because more made the peak's flank mauve, as happened on the lake.
+
+**Builds:** 3 preview builds and 5 passes builds with finishes (s2a–s2f).
+
+**Shared-code changes (target 3):** none this session.
+- `looks.py` and `path.py` changed, but both are Phase 2 modules, already counted as new.
+- The `looks.py` additions are optional parameters the lake doesn't use, so the lake `verify` stays pixel-identical.
+
+**Metric snapshot:**
+
+| Metric | Now | Target |
+| --- | --- | --- |
+| Existing asset modules used, unmodified | 10 of 10 | — |
+| Reuse share | 10 of 13 = 77% (new: `looks`, `path`, `wildflowers`) | ≥ 70% |
+| New generators | 2 (`path`, `wildflowers`), plus `looks`, counted as new | ≤ 3 |
+| `lib/finish.py`, `lib/roles.py` diff | 0 lines | 0 |
+| Shared-code changes | 1 in total (`lib/build.py`, session 1) | minor only |
+| Code copied between library modules | about 15 lines (the rock mesh, from `bank` into `path`) | reported |
+| Scene-specific code | meadow `scene.py` 98 lines; lake `scene.py` 97 lines | — |
+| Lake `verify` | pass (pixel-identical) | pass |
+| Sessions used | 2 | ≤ 3 |
+
+**Review sheets:** `builds/alpine-meadow/review-s2/` (`candidate-vs-lake.png`, `s1-vs-s2.png`, `crops.png`).
+
+**Known weaknesses of the candidate:**
+- **Sun core:** it reads slightly diamond-shaped inside the halo (the deferred finishing issue).
+- **Rim:** the near pine's rim is short, because the sun is high and almost central. The lake's backlit rim was a
+  big part of its atmosphere.
+- **Atmosphere:** the meadow has no equivalent of the lake's glitter path, so it has less atmosphere than the lake.
+- **Flowers:** at 320 they read partly as speckle.
