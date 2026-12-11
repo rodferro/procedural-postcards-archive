@@ -79,7 +79,7 @@ def _read(path):
         i += 1
     inp.close()
     return {"combined": parts["Combined"][..., :3].astype(np.float32),
-            "role": np.rint(parts["Object Index"][..., 0]).astype(np.uint8),
+            "role": np.rint(parts["Object Index" if "Object Index" in parts else "role"][..., 0]).astype(np.uint8),
             "accent": parts["accent"][..., 0].astype(np.float32),
             "streak": parts["streak"][..., 0].astype(np.float32),
             "glint": parts["glint"][..., 0].astype(np.float32),

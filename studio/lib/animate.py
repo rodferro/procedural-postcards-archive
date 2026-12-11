@@ -23,7 +23,7 @@ from . import build, finish, infra
 from .streams import stream_seed
 
 TABLE_HZ = 10
-MOTION_KEYS = ("fps", "render", "wind", "inputs")   # what a build's frames depend on (not review settings)
+MOTION_KEYS = ("fps", "render", "wind", "inputs", "snap_width", "snap_inputs")   # what a build's frames depend on (not review settings)
 
 
 def config(scene):
@@ -46,9 +46,12 @@ def offsets(cfg, seed, i, table=None):
     tt, D = table if table is not None else drift_table(cfg, seed, t_i + 1)
     d = float(np.interp(t_i, tt, D))
     out = {}
+    snap_h = cfg["snap_width"] * 9 / 16 if cfg.get("snap_width") else None   # output rows per screen height
     for k, s in cfg["inputs"].items():
         if s["mode"] == "drift":
             out[k] = s["rate"] * d
+            if snap_h and k in cfg.get("snap_inputs", []):   # whole output pixels at snap_width (screen-height units)
+                out[k] = float(np.round(out[k] * snap_h) / snap_h)
         elif s["mode"] == "step":
             out[k] = s["jump"] * np.floor(t_i * s["hz"] + 1e-9)
         elif s["mode"] == "fixed":
@@ -59,7 +62,13 @@ def offsets(cfg, seed, i, table=None):
 def run(a):
     """Render frames into builds/<scene>/anim-<id>/passes (compacted .npz per frame), in chunks."""
     cfg = config(a.scene)
-    sdir, recipe, applied = build.load_recipe(a.scene, [], None)
+    for item in getattr(a, "anim_set", None) or []:   # render-side variants, e.g. render.samples=4
+        k, _, v = item.partition("=")
+        node = cfg
+        for x in k.split(".")[:-1]:
+            node = node[x]
+        node[k.split(".")[-1]] = json.loads(v)
+    sdir, recipe, applied = build.load_recipe(a.scene, getattr(a, "set", None) or [], None)
     seed = recipe["seeds"]["scene"]
     n = int(round(a.seconds * cfg["fps"]))
     frames = list(range(a.frames[0], a.frames[1])) if a.frames else list(range(n))
@@ -67,8 +76,11 @@ def run(a):
     new = not out.exists()
     if new:
         out = infra.new_build(a.scene, f"anim-{a.build_id}")
+        recipe["recipe_overrides"] = applied
         infra.write_json(out / "resolved-recipe.json", recipe)
         infra.write_json(out / "animation.json", cfg)
+    elif json.loads((out / "resolved-recipe.json").read_text()).get("recipe_overrides", []) != applied:
+        raise SystemExit(f"{out.name} was rendered with different recipe overrides")
     blender = infra.discover_blender(a.blender)
     bv = infra.blender_version(blender, a.allow_blender_mismatch)
     table = drift_table(cfg, seed, max(frames) / cfg["fps"] + 1)
@@ -104,9 +116,14 @@ def run(a):
             img, role, acc = finish.load(out / "passes", f"f{i:05d}")
             with np.load(raw) as d:
                 glint = d["glint"] > 0.5
+                depth = d["depth"]
+            # cloud layer per pixel (nearest layer distance; 255 elsewhere), so finishing can move each layer's
+            # edge roughening with it
+            dist = np.array([c["distance"] for c in recipe["clouds"]])
+            layer = np.where(role == finish.ROLES["cloud"], np.abs(depth[..., None] - dist).argmin(-1), 255).astype(np.uint8)
             dest = out / sub / f"f{i:05d}.npz"
             dest.parent.mkdir(exist_ok=True)
-            np.savez_compressed(dest, img=img, role=role, acc=(acc > 0.5).astype(np.uint8), glint=glint.astype(np.uint8))
+            np.savez_compressed(dest, img=img, role=role, acc=(acc > 0.5).astype(np.uint8), glint=glint.astype(np.uint8), layer=layer)
             if dest != raw:
                 raw.unlink()
             import hashlib
@@ -119,7 +136,23 @@ def run(a):
 
 def load_frame(d, i, sub="passes"):
     z = np.load(d / sub / f"f{i:05d}.npz")
-    return z["img"], z["role"], z["acc"].astype(np.float32), z["glint"]
+    return z["img"], z["role"], z["acc"].astype(np.float32), z["glint"], (z["layer"] if "layer" in z.files else None)
+
+
+def warp_shift(layer, offs, cfg, res, amp):
+    """Per output pixel, the whole-pixel x shift of the cloud layer it shows (0 elsewhere), widened by the warp's
+    reach so the sky pixels at a cloud's edge use the same field as the cloud. Layer 0 (nearest) wins overlaps."""
+    H = res * 9 // 16
+    f = layer.shape[0] // H
+    blk = layer[:H * f, :res * f].reshape(H, f, res, f).swapaxes(1, 2).reshape(H, res, f * f)
+    out = np.zeros((H, res), int)
+    keys = sorted(k for k in cfg.get("snap_inputs", []) if k.startswith("clouds"))
+    for li in reversed(range(len(keys))):
+        m = (blk == li).sum(-1) * 2 > f * f
+        for _ in range(amp + 1):
+            m = m | np.roll(m, 1, 0) | np.roll(m, -1, 0) | np.roll(m, 1, 1) | np.roll(m, -1, 1)
+        out[m] = int(round(-offs[keys[li]] * H))   # a negative offset moves the cloud right
+    return out
 
 
 def finish_frames(a):
@@ -139,18 +172,24 @@ def finish_frames(a):
         raise SystemExit(f"{out} exists")
     tg = {320: {"ss": ("ss", 4)}, 640: {"ss": ("ss", 2)}}
     shared = {}   # palettes carried from frame to frame when locked
-    rec = {"preset": pname, "parameters": pr, "lock": a.lock, "frames": frames, "timings_s": {}, "outputs": {}}
+    cfg = json.loads((d / "animation.json").read_text())
+    rec = {"preset": pname, "parameters": pr, "lock": a.lock, "warp_follow": a.warp_follow, "frames": frames,
+           "timings_s": {}, "outputs": {}}
     for res in (320, 640):
         (out / str(res)).mkdir(parents=True)
     tr_store = {320: [], 640: []}
     for i in frames:
-        img, role, acc, glint = load_frame(d, i)
+        img, role, acc, glint, layer = load_frame(d, i)
+        offs = man["frames"][str(i)]["offsets"]
         t = time.perf_counter()
         for res in (320, 640):
             cache = {"ss": (img, role, acc)}
             trace = {}
+            wdx = None
+            if a.warp_follow and layer is not None and pr.get("edge_warp"):
+                wdx = warp_shift(layer, offs, cfg, res, max(1, round(pr["edge_warp"]["amp"] * res / 320)))
             fin, info = finish.finish(None, pr, res, "ss", cache, tg, sun, rs, trace=trace,
-                                      lock=shared if a.lock else None)
+                                      lock=shared if a.lock else None, warp_dx=wdx)
             Image.fromarray(fin).save(out / f"{res}/f{i:05d}.png")
             f = 1280 // res
             g = glint[:180 * (res // 320) * f, :].reshape(180 * res // 320, f, res, f).mean((1, 3)) > 0.2

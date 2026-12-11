@@ -29,6 +29,13 @@ def run(scene, recipe, scene_dir, out):
     vl.use_pass_z = True
     for name in passes.AOV_NAMES:
         aov = vl.aovs.add(); aov.name = name; aov.type = "VALUE"
+    if scene.render.engine != "CYCLES":   # Eevee has no object-index pass: every material writes its object's index
+        aov = vl.aovs.add(); aov.name = "role"; aov.type = "VALUE"
+        for m in bpy.data.materials:
+            if m.node_tree:
+                oi = m.node_tree.nodes.new("ShaderNodeObjectInfo")
+                ao = m.node_tree.nodes.new("ShaderNodeOutputAOV"); ao.aov_name = "role"
+                m.node_tree.links.new(oi.outputs["Object Index"], ao.inputs["Value"])
     s = scene.render.image_settings
     s.media_type = "MULTI_LAYER_IMAGE"; s.file_format = "OPEN_EXR_MULTILAYER"; s.color_depth = "32"
     bpy.context.view_layer.update()

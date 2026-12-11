@@ -257,6 +257,32 @@ class Animation(unittest.TestCase):
         g = [animate.offsets(cfg, 1187, i)["water.glitter.x"] for i in range(13)]
         self.assertEqual(len(set(g[:6])), 1); self.assertNotEqual(g[5], g[6])   # 5 Hz steps at 30 fps
 
+    def test_snapped_drift_moves_in_whole_output_pixels(self):
+        from lib import animate
+        cfg = dict(animate.config("mountain-lake"), snap_width=640, snap_inputs=["clouds0.x", "clouds1.x"])
+        for i in range(0, 120, 7):
+            o = animate.offsets(cfg, 1187, i)
+            for k in ("clouds0.x", "clouds1.x"):
+                px = o[k] * 360
+                self.assertAlmostEqual(px, round(px), places=9)
+            if i:
+                self.assertNotEqual(o["water.ripple.y"] * 360, round(o["water.ripple.y"] * 360))   # only the listed inputs
+
+    def test_warp_field_follows_its_layer(self):
+        from lib import animate
+        layer = np.full((720, 1280), 255, np.uint8); layer[100:200, 400:800] = 0; layer[300:340, 0:200] = 1
+        cfg = {"snap_inputs": ["clouds0.x", "clouds1.x"]}
+        sh = animate.warp_shift(layer, {"clouds0.x": -3 / 360, "clouds1.x": -1 / 360}, cfg, 640, 2)
+        self.assertEqual(sh[75, 300], 3); self.assertEqual(sh[160, 50], 1); self.assertEqual(sh[10, 10], 0)
+        H, W = 40, 60
+        role = np.zeros((H, W), np.uint8); role[10:30, 10:40] = 1
+        img = np.zeros((H, W, 3), np.uint8); img[role == 1] = 250
+        w = {"roles": ["sky", "cloud"], "scale_px": 5, "amp": 1, "gain": 1.6, "seed": 11}
+        a, _ = F.edge_warp(img, role, w, 1.0)
+        img2 = np.roll(img, 4, 1); role2 = np.roll(role, 4, 1)
+        b, _ = F.edge_warp(img2, role2, w, 1.0, field_dx=np.full((H, W), 4))
+        self.assertTrue((np.roll(a, 4, 1)[:, 8:] == b[:, 8:]).all())   # the warped cloud moved rigidly
+
     def test_flicker_and_motion_match(self):
         from lib import motion
         a = np.zeros((3, 5), np.int64); b = a.copy(); b[1, 2] = 7

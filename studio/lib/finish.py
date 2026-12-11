@@ -361,7 +361,9 @@ def cleanup(img, role, protect, c, rs=DEFAULT):
     return out, stats
 
 
-def edge_warp(img, role, w, scale, sun=None, rs=DEFAULT):
+def edge_warp(img, role, w, scale, sun=None, rs=DEFAULT, field_dx=None):
+    """`field_dx` (Phase 3, animation): a per-pixel whole-pixel x shift of the offset field, so the stepped edges of a
+    drifting cloud layer travel with it instead of re-warping against a field fixed to the screen."""
     from blender import noise as vn     # pure NumPy value noise, shared with the generators
     roles = rs.ids(w.get("roles", ["sky", "cloud"]))
     H, W = role.shape
@@ -370,7 +372,7 @@ def edge_warp(img, role, w, scale, sun=None, rs=DEFAULT):
     amp = max(1, round(w["amp"] * scale))
     off = []
     for k in (0, 1):
-        f = vn.value2(xx / s_, yy / (s_ * w.get("aspect", 1.0)), w.get("seed", 0) + 977 * k)
+        f = vn.value2((xx if field_dx is None else xx - field_dx) / s_, yy / (s_ * w.get("aspect", 1.0)), w.get("seed", 0) + 977 * k)
         off.append(np.clip(np.rint((f * 2 - 1) * amp * w.get("gain", 1.6)), -amp, amp).astype(int))
     sy, sx = np.clip(yy.astype(int) + off[0], 0, H - 1), np.clip(xx.astype(int) + off[1], 0, W - 1)
     m = np.isin(role, roles) & np.isin(role[sy, sx], roles)
@@ -474,7 +476,7 @@ def load(passes_dir, name):
     return u8(to_display(d["combined"])), d["role"], acc
 
 
-def finish(passes_dir, preset, res, source, cache, tg, sun=None, rs=DEFAULT, trace=None, lock=None):
+def finish(passes_dir, preset, res, source, cache, tg, sun=None, rs=DEFAULT, trace=None, lock=None, warp_dx=None):
     """One finished image. Phase 3 (animation): `trace`, a dict, receives the reduced role map, the protected mask
     and the image before the continuous palettes (for the stability metrics); `lock`, a dict shared across frames,
     holds every palette (snap, continuous, accent) the first frame computes, and later frames reuse them."""
@@ -523,7 +525,7 @@ def finish(passes_dir, preset, res, source, cache, tg, sun=None, rs=DEFAULT, tra
         if used:
             lock[lk] = used
     if preset.get("edge_warp"):
-        img, info["edge_warp_px"] = edge_warp(img, role, preset["edge_warp"], res / 320, sun, rs)
+        img, info["edge_warp_px"] = edge_warp(img, role, preset["edge_warp"], res / 320, sun, rs, warp_dx)
     if preset.get("sun_halo") and sun is not None:
         img, info["sun_halo_px"] = sun_halo(img, role, preset["sun_halo"], res / 320, sun, rs)
     if preset.get("sun_disc") and sun is not None:

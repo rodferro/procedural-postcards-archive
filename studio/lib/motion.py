@@ -5,7 +5,9 @@ map, the glitter mask and the image before the continuous palettes). Each motion
 e.g. 30, 15, 10 fps) is measured on its own frames: every (30 / rate)th frame, each held for that many video frames.
 
 Regions, at each frame k:
-- **static:** every role but sky, cloud and water, from the frame-0 role map;
+- **static:** every role but sky, cloud and water, from the frame-0 role map, less two groups reported on their own:
+  **occlusion** (pixels whose role changes during the clip, e.g. a peak edge a cloud passes behind) and
+  **shore_glitter** (static pixels a glitter accent ever takes over: shoreline blocks with a sparkle in them);
 - **sun:** within 0.075 screen heights of the sun;
 - **sky** and **cloud:** by the role at frame k, outside the sun region;
 - **glitter:** the union over the clip of the glint and protected water pixels, dilated by 1 px;
@@ -35,7 +37,7 @@ FLIP_DE = 0.01
 SUN_R = 0.075
 DIRS = {"sky": [(0, 1)], "cloud": [(0, 1)], "water": [(1, 0), (0, -1), (0, 1), (1, 1), (1, -1)]}
 ANY = [(dy, dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if (dy, dx) != (0, 0)]
-REGIONS = ["static", "sun", "sky", "cloud", "water", "glitter"]
+REGIONS = ["static", "occlusion", "shore_glitter", "sun", "sky", "cloud", "water", "glitter"]
 
 
 def _shift(a, dy, dx, fill):
@@ -80,14 +82,18 @@ def measure(seq, role, glint, pre, prot, rs, sun, rate):
     yy, xx = np.mgrid[0:H, 0:W]
     sunm = np.hypot(xx - sun[0] * W, yy - (1 - sun[1]) * H) <= SUN_R * H
     sky, cloud, water = rs.id["sky"], rs.id["cloud"], rs.id["water"]
-    static = ~np.isin(role[0], [sky, cloud, water])
+    static0 = ~np.isin(role[0], [sky, cloud, water])
+    occl = static0 & (role != role[0]).any(0)          # a static role at frame 0 that something passes over
+    shore = static0 & prot.any(0)                       # glitter accents that take over shoreline blocks
+    static = static0 & ~occl & ~shore
     g = (glint | (prot & (role == water))).any(0)
     glit = g | _shift(g, 1, 0, False) | _shift(g, -1, 0, False) | _shift(g, 0, 1, False) | _shift(g, 0, -1, False)
 
     def regions(k):
         r = role[k]
-        return {"static": static, "sun": sunm & ~static, "sky": (r == sky) & ~sunm, "cloud": (r == cloud) & ~sunm,
-                "water": (r == water) & ~glit & ~sunm, "glitter": glit & ~static}
+        return {"static": static, "occlusion": occl, "shore_glitter": shore, "sun": sunm & ~static0,
+                "sky": (r == sky) & ~sunm, "cloud": (r == cloud) & ~sunm, "water": (r == water) & ~glit & ~sunm,
+                "glitter": glit & ~static0}
 
     lab_of = lambda k: F.oklab(pre[k].astype(float) / 255)
     lab_prev = lab_of(0)
@@ -168,7 +174,7 @@ def heatmap(base, counts, label, k=2):
 
 def series_plot(series, rate, title, w=900, h=300):
     colours = {"sky": (120, 170, 255), "cloud": (240, 240, 240), "water": (60, 200, 200), "glitter": (255, 210, 60),
-               "static": (255, 80, 80), "sun": (255, 150, 220)}
+               "static": (255, 80, 80), "sun": (255, 150, 220), "occlusion": (200, 120, 255), "shore_glitter": (255, 160, 60)}
     im = Image.new("RGB", (w, h), (20, 20, 20)); d = ImageDraw.Draw(im)
     top = max(max(v["changes"] or [1]) for v in series.values()) or 1
     d.text((8, 6), f"{title}: changed px per frame ({rate} fps; dotted: flicker). Max {top}", fill=(230, 230, 230))

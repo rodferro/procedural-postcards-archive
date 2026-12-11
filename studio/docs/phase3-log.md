@@ -171,3 +171,67 @@ streaks and glitter. One `ss-1280` render per frame; the 15 and 10 fps candidate
 **Cost** (this run shared the machine with other work, so the times are inflated):
 - **Render:** median 9.3 s per frame (`ss-1280`, 16 samples); the same render took 4.4 s in a quiet passes build.
 - **Finishing, both sizes:** 6.5 s per frame unlocked (per-frame k-means), 1.4 s locked.
+
+### Session B2 (2026-12-10): stability at the source
+
+**Render-side test.** Same 4 s clip, palettes locked to frame 0. Timings are medians on a quiet machine.
+
+| Variant | Static px changed (640 / 320) | Water flicker /kpx/s (640) | Render s/frame | Frame 0 vs approved still (640) |
+| --- | --- | --- | --- | --- |
+| denoised, 16 spp (B1) | 3783 / 1282 | 238 | 9.3 (busy machine) | identical |
+| (a) no denoiser, 16 spp | 229 / 33 | 267 | 6.3 | mean ΔE 0.008; 2.1% px > 0.05 |
+| (b) no denoiser, 4 spp | 102 / 15 | 318 | 2.7 | mean ΔE 0.011; 3.4% |
+| (b) no denoiser, 1 spp | **1 / 0** | 287 | 0.86 | mean ΔE 0.013; 6.0%: speckled water reflections |
+| (c) Eevee, ray tracing, 16 samples | 341 / n.a. | 94 | 1.6 | raw render mean ΔE 0.006; 1.4% |
+
+**Findings.**
+- **The denoiser was the source of the static-region changes.** With it off, interior static pixels in the raw
+  render go from 18,520 to 18 changed over 6 frames.
+- **At 1 spp every static pixel of the raw render is identical over 120 frames.** There is one sample per pixel at a
+  fixed seed, so nothing blends with moving content.
+- **Where the remaining finished "static" changes come from:**
+  - glitter accents taking over shoreline blocks (176 px at 640, now the `shore_glitter` region);
+  - occlusion edges where clouds pass behind a peak (now the `occlusion` region);
+  - one grass pixel at 640, beside the glitter spill.
+- **Eevee:**
+  - **Look:** matches closely once ray tracing is on.
+  - **Roles:** it has no object-index pass, so in the anim mode materials write their object index into a `role`
+    AOV, which agrees with Cycles on 98.8% of pixels.
+  - **Stability:** static pixels change (341 at 640), so it is not stable.
+
+**Fix 2: whole-pixel cloud drift, with the edge roughening following each layer.**
+- **Snapping:** `snap_width` and `snap_inputs` round the cloud offsets to whole output pixels for one target width,
+  so 640 and 320 are separate render series.
+- **Cloud layers:** compaction records each pixel's cloud layer, from depth.
+- **Following:** `edge_warp` takes a per-pixel field shift, the layer's whole-pixel drift widened by the warp reach,
+  so its stepped edges travel with the cloud.
+
+Results, 1 spp, at 30 fps:
+
+| Variant | Sky (changes / flicker) | Cloud (changes / flicker) | Cloud explained |
+| --- | --- | --- | --- |
+| 640 unsnapped | 84 / 8 | 188 / 25 | 0.43 |
+| 640 snapped | 45 / 0 | 104 / 0 | 0.76 |
+| 640 snapped, warp follows | 51 / 0 | 133 / 0 | 0.97 |
+| 320 unsnapped | 99 / 23 | 228 / 73 | 0.36 |
+| 320 snapped, warp follows | 39 / 0 | 102 / 0 | 0.95 |
+
+Sky and cloud flicker is zero at every rate. The clouds move as rigid shapes (0.97 of changes explained by the
+drift).
+
+**Remaining:** all flicker is in the water (287 per kpx/s at 640). It is densest in the far band, where the ripple
+rows are thinner than a pixel. Threshold flips are 22% of water changes.
+
+**10-minute episode cost** (render plus locked finishing of both sizes, per frame):
+
+| Render | Per frame | 30 fps | 15 fps | 10 fps |
+| --- | --- | --- | --- | --- |
+| denoised, 16 spp | 10.7 s | 54 h | 27 h | 18 h |
+| no denoiser, 16 spp | 7.5 s | 38 h | 19 h | 12.5 h |
+| no denoiser, 4 spp | 4.3 s | 21 h | 11 h | 7 h |
+| no denoiser, 1 spp | 1.6 s | 8 h | 4 h | 2.7 h |
+| Eevee | 2.4 s | 12 h | 6 h | 4 h |
+
+Finishing only the chosen output size would save about a third of the finishing time.
+
+**Not needed:** the frame-0 static reuse (fix 3). 1 spp gets static regions to 0 at 320 and to 1 px at 640.

@@ -14,7 +14,11 @@ def reset(out):
 
 
 def configure(scene, r):
-    scene.render.engine = "CYCLES"
+    scene.render.engine = r.get("engine", "CYCLES")   # Phase 3 render test: "BLENDER_EEVEE"
+    if scene.render.engine != "CYCLES":
+        scene.eevee.taa_render_samples = r["samples"]
+        scene.eevee.use_raytracing = r.get("eevee_raytracing", True)   # mirror reflections on the lake
+        scene.eevee.ray_tracing_options.resolution_scale = "1"
     c = scene.cycles
     c.device = "CPU"
     c.seed = r["seed"]
