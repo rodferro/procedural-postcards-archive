@@ -4,12 +4,10 @@ An ambient, endlessly changing pixel-art landscape — an animated postcard from
 
 **[Run it in your browser →](https://rodferro.github.io/procedural-postcards-archive/)** (click **Sound** for the audio)
 
-| | |
-|---|---|
-| ![Mountain lake in summer](docs/screenshots/lake-summer.png) | ![Mountain lake in winter, the cabin at dusk](docs/screenshots/lake-winter.png) |
-| Mountain lake, summer | Mountain lake, winter |
-| ![Japanese garden in spring](docs/screenshots/japan-spring.png) | ![Japanese garden in autumn](docs/screenshots/japan-autumn.png) |
-| Japanese garden, spring (sakura) | Japanese garden, autumn (momiji) |
+| | Spring | Summer | Autumn | Winter |
+|---|---|---|---|---|
+| **Mountain lake** | ![Mountain lake in spring, a rainbow after a shower](docs/screenshots/lake-spring.png) | ![Mountain lake in summer, late afternoon](docs/screenshots/lake-summer.png) | ![Mountain lake in autumn, leaves on the wind](docs/screenshots/lake-autumn.png) | ![Mountain lake in winter, the cabin at dusk](docs/screenshots/lake-winter.png) |
+| **Japanese garden** | ![Japanese garden in spring, a hanafubuki of cherry petals](docs/screenshots/japan-spring.png) | ![Japanese garden in summer, lotus on the pond](docs/screenshots/japan-summer.png) | ![Japanese garden in autumn, maples and a ginkgo](docs/screenshots/japan-autumn.png) | ![Japanese garden in winter, midday sun on the snow](docs/screenshots/japan-winter.png) |
 
 Episodes made with it are on YouTube at [@seedscapes](https://www.youtube.com/@seedscapes), one for each season. This repository is the finished WebGL version, kept as an archive; Episode #4 (Momiji) was its last.
 
