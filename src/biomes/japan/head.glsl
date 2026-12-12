@@ -1,4 +1,4 @@
-// Japanese garden biome. Seasons: uSeason 0 spring, 1 autumn (momiji).
+// Japanese garden biome. Seasons: uSeason 0 spring, 1 autumn (momiji), 2 summer.
 // Layout: far, a snow-capped volcanic cone, hills with a pagoda (left) and a torii on the far bank (right), all in
 // world() and reflected; middle, the pond with the red arched bridge and a stone lantern on a rock, which reflect
 // about their own waterlines; near, the bank with a gravel path, a string of paper lanterns and two framing cherry
@@ -12,6 +12,7 @@ float SEGW, YTOP;   // paper lantern string: span between posts, height of the p
 float yoz;          // yozakura: how much the lit lanterns warm the blossoms at night
 float cK;           // set by cherry(): how far inside the canopy outline the last hit was (-1 for trunk and branches)
 bool AUT;           // autumn: maples for the cherries, falling leaves, valley mist, a large full moon
+bool SUM;           // summer: trees in leaf, lotus on the pond, heat haze, no snow on the massif, fireflies
 
 // ---- lanterns: lit one by one from just before sunset, in the order of their numbers i, and put out one by one
 // after dawn. Numbers: 0 the stone lantern, 1-2 the bridge's end-post lanterns, 3-4 those by the torii, 5 on the
@@ -85,13 +86,30 @@ float torii(vec2 p,float s){
 }
 
 void biomeSetup(){
-  AUT=uSeason>.5;
+  AUT=uSeason>.5&&uSeason<1.5;
+  SUM=uSeason>1.5&&uSeason<2.5;
   hy=aspect<1.?.50:.44;
   fsJ=clamp(aspect/1.6,.5,1.);
 }
 // spring: a pastel lavender-pink horizon and softer, slightly warm light. Autumn: a clear deep blue over an amber
 // horizon, and light that turns golden through the afternoon and richer at sunset
 void biomeLight(){
+  if(SUM){ // summer: a pale, hazy horizon and strong light by day; a cool, pale dawn and a golden sunset (the higurashi hour)
+    skyH=mix(skyH,vec3(.86,.90,.92)*(.25+.75*dayAmt),.32*dayAmt);
+    skyZ=mix(skyZ,skyZ*vec3(.95,1.,1.02)+.02,.5*dayAmt);
+    L*=vec3(1.03,1.01,.96);
+    float cl=1.-.7*uCov;
+    if(uTod<.5){ // dawn: pearl and lilac-blue instead of the engine's orange
+      skyH=mix(skyH,vec3(.82,.84,.94)*(.55+.45*dayAmt),.55*twi*cl);
+      skyZ=mix(skyZ,skyZ*vec3(.92,.98,1.08),.4*twi);
+      L=mix(L,vec3(.92,.94,1.02)*max(L.g,.5),.35*twi);
+    }else{ // sunset: deep gold
+      skyH=mix(skyH,vec3(1.,.64,.30)*(.6+.4*dayAmt),.5*twi*cl);
+      skyZ=mix(skyZ,skyZ*vec3(1.08,.95,.82)+vec3(.04,.02,0.),.3*twi*cl);
+      L=mix(L,vec3(1.14,.76,.42),.3*twi);
+    }
+    return;
+  }
   if(AUT){
     float aft=smoothstep(.5,.68,uTod)*(1.-smoothstep(.76,.79,uTod));
     skyH=mix(skyH,vec3(.98,.82,.60)*(.25+.75*dayAmt),.2*dayAmt+.18*twi);

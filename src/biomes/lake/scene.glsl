@@ -165,16 +165,6 @@ vec3 biomeScene(vec2 q){
   }
 
   // fireflies
-  if(night>.05&&uRain<.2&&uSeason<.5){ // fireflies: summer only
-    for(int i=0;i<14;i++){
-      float fi=float(i);
-      vec2 fp2=vec2(hash11(fi*3.1+uSeed)*aspect,shore+.01+.13*hash11(fi*7.7+uSeed));
-      fp2+=vec2(sin(cyc(.3,TAU)+fi)*.03,sin(cyc(.45,TAU)+fi*2.)*.015);
-      float blink=pow(max(0.,sin(cyc(.8,TAU)+fi*5.3)),6.);
-      float d=length((q-fp2)*H);
-      if(d<1.) col=mix(col,vec3(1.,.95,.45),blink*night);
-      else if(d<2.2) col+=vec3(.4,.38,.1)*blink*night*.35;
-    }
-  }
+  if(night>.05&&uRain<.2&&uSeason<.5) col=fireflies(q,col,shore+.01,.13); // fireflies: summer only
   return lightPass(q,col,1.-fgA,med,1.,vec4(4.5,.42,.88,.34)); // a few wide, soft beams, behind the foreground
 }

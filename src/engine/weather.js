@@ -14,7 +14,8 @@ const easeTo=(c,tg,dt)=>{const k=1-Math.exp(-dt/7);for(const key of WK){c[key]+=
 // the targets for a state in the current season: a season's wx can replace any of them (e.g. gentler showers)
 const wxT=k=>S.wx?.[k]||WX[k];
 const seedU=()=>(seed%997)*.731;
-const pick=s=>{let r=Math.random();for(const[n,p]of NEXT[s]){if((r-=p)<=0)return n;}return s;};
+// a season's next(tod) can replace the odds by time of day (e.g. the garden's late-afternoon summer storms)
+const pick=s=>{let r=Math.random();for(const[n,p]of(S.next?.(tod)||NEXT)[s]){if((r-=p)<=0)return n;}return s;};
 const wxSel=$('wx');
 function stepWeather(dt,dayLenSec){
   if(wMode==='auto'){wLeft-=dt;if(wLeft<=0){wState=pick(wState);wLeft=Math.max(40,(.06+Math.random()*.12)*dayLenSec);updLabel();}}

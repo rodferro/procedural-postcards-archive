@@ -1,14 +1,25 @@
-// ---------- biome: Japanese garden (spring) ----------
+// ---------- biome: Japanese garden (spring, summer, autumn) ----------
 // Everything Japan-specific lives inside this function; the engine only sees the descriptor it returns.
 BIOMES.japan=(()=>{
 // engine traits as in the lake (see src/biomes/lake/biome.js); wx: gentler showers, and heavy rain without lightning
 // in place of a storm; rainLevel: the rain's hiss and patter at half the lake's level. The garden's own: frogs,
 // warbler (the uguisu's spring song), autumnLife
+// summer weather: clear mornings and evenings with a rare shower; in the late afternoon clouds build and break as a
+// thunderstorm, which passes back through rain
+const SUMMER_DAY={clear:[['clear',.6],['cloudy',.4]],cloudy:[['clear',.6],['cloudy',.3],['rain',.1]],rain:[['cloudy',.8],['rain',.2]],storm:[['rain',1]]};
+const YUDACHI={clear:[['cloudy',1]],cloudy:[['cloudy',.2],['rain',.8]],rain:[['storm',.75],['rain',.25]],storm:[['storm',.3],['rain',.7]]};
 const seasons={
   spring:{id:0,menu:'Spring',label:'Cherry blossom pond',names:{rain:'Showers',storm:'Heavy rain',flurries:'Drizzle'},
     snow:false,lightning:false,windPitch:1.05,windBoost:0,rainLevel:.5,
     wx:{rain:{cov:.9,rain:.42,dark:.26},storm:{cov:1,rain:.8,dark:.44},flurries:{cov:.7,rain:.18,dark:.1}},
     frogs:true,warbler:true},
+  // summer: real thunderstorms (yūdachi) that build in the late afternoon (next: the weather odds by time of day), the
+  // garden's only lightning; the garden's own: summerLife (cicadas by day, higurashi at dawn and dusk, the fūrin)
+  summer:{id:2,menu:'Summer',label:'Summer pond',names:{rain:'Showers',storm:'Thunderstorm',flurries:'Drizzle'},
+    snow:false,lightning:true,windPitch:1.05,windBoost:0,rainLevel:.7,
+    wx:{rain:{cov:.9,rain:.5,dark:.3},storm:{cov:1,rain:.95,dark:.58},flurries:{cov:.7,rain:.18,dark:.1}},
+    next:t=>t>.55&&t<.74?YUDACHI:SUMMER_DAY,
+    frogs:true,warbler:false,summerLife:true},
   // autumn (momiji): the garden's own traits: no frogs and no warbler song; bell crickets at night, a distant deer at
   // dusk, dry leaves rustling in the gusts (autumnLife)
   autumn:{id:1,menu:'Autumn',label:'Maple pond',names:{rain:'Showers',storm:'Heavy rain',flurries:'Drizzle'},
@@ -76,6 +87,7 @@ function bubble(t0,pan,f,amp,dest){
   v.g.gain.setValueAtTime(0,t0);v.g.gain.linearRampToValueAtTime(amp,t0+.004);v.g.gain.exponentialRampToValueAtTime(.0001,t0+.05);
   v.start(t0,t0+.06);
 }
+const HANN8=Array.from({length:8},(_,i)=>Math.sin(Math.PI*i/7)**2);
 // tree frog (amagaeru): a burst of rapid pulses on a nasal tone
 const HANN=Array.from({length:12},(_,i)=>Math.sin(Math.PI*i/11)**2);
 function frog(c,t0){
@@ -87,9 +99,41 @@ function frog(c,t0){
   g.gain.setValueCurveAtTime(curve,t0,n*pd);o.start(t0);o.stop(t0+n*pd+.02);
   return n*pd;
 }
+// summer cicadas. Aburazemi: a sizzling high hiss (the bed, N.semi). Minminzemi: a buzzy "miiin-min-min-min" phrase, a
+// pulse train (sawtooth) heard through a narrow band that glides up on each "min"
+function minmin(t0,pan,amp){
+  const o=AC.createOscillator(),bp=filt('bandpass',3600,6),g=AC.createGain(),p=AC.createStereoPanner();
+  o.type='sawtooth';g.gain.value=0;p.pan.value=pan;o.connect(bp).connect(g).connect(p).connect(M.bus.insects);
+  const k=.94+rand()*.12,n=5+Math.floor(rand()*6);let t=t0;
+  o.frequency.setValueAtTime(260*k,t);bp.frequency.setValueAtTime(3300*k,t);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+1.1);bp.frequency.linearRampToValueAtTime(3900*k,t+1.2);t+=1.3; // "miiin"
+  for(let i=0;i<n;i++){const d=.26+rand()*.06;
+    bp.frequency.setValueAtTime(3300*k,t);bp.frequency.linearRampToValueAtTime(4000*k,t+d*.5);bp.frequency.linearRampToValueAtTime(3700*k,t+d);
+    g.gain.setValueAtTime(amp*.25,t);g.gain.linearRampToValueAtTime(amp,t+d*.35);g.gain.linearRampToValueAtTime(amp*.3,t+d);t+=d+.05;}
+  bp.frequency.linearRampToValueAtTime(3200*k,t+1.4);g.gain.linearRampToValueAtTime(0,t+1.5); // "miii..." dying away
+  o.start(t0);o.stop(t+1.6);
+}
+// higurashi (evening cicada), at dawn and dusk: a clear, fast "kana-kana-kana", pulses near 4.5 kHz that sink a little
+// and fade over a few seconds
+function higurashi(c,t0){
+  const d=3+rand()*2.5,n=Math.round(d*c.rate),curve=new Float32Array(n*8);
+  for(let i=0;i<n;i++){const x=i/(n-1),env=Math.min(1,x/.06)*Math.pow(1-x,1.4);for(let j=0;j<8;j++)curve[i*8+j]=HANN8[j]*c.amp*env*(i%2?.75:1);}
+  const o=AC.createOscillator(),o2=AC.createOscillator(),hg=gain(.1),g=AC.createGain(),p=AC.createStereoPanner();
+  o.frequency.setValueAtTime(c.f,t0);o.frequency.linearRampToValueAtTime(c.f*.9,t0+d);
+  o2.frequency.setValueAtTime(c.f*2,t0);o2.frequency.linearRampToValueAtTime(c.f*1.8,t0+d);
+  g.gain.value=0;p.pan.value=c.pan;o.connect(g);o2.connect(hg).connect(g);g.connect(p).connect(M.bus.insects);
+  g.gain.setValueCurveAtTime(curve,t0,d);o.start(t0);o2.start(t0);o.stop(t0+d+.02);o2.stop(t0+d+.02);
+  return d;
+}
+// fūrin, a glass wind bell hung by the path: three ringing partials on permanent oscillators, struck by gain
+// automation (no new nodes per strike), with a slight beat on the fundamental
+const FURIN=[[1,1,1.6],[1.003,.5,1.6],[2.71,.35,.7],[5.12,.16,.35]];
+function furin(t0,amp){
+  for(const v of N.furin){const a=amp*v.a;
+    v.g.gain.cancelScheduledValues(t0);v.g.gain.setTargetAtTime(a,t0,.0015);v.g.gain.setTargetAtTime(0,t0+.008,v.dec/4);}
+}
 // suzumushi (bell cricket), autumn nights: a clear "riiin" near 4.5 kHz, a fast train of pulses under a swell that
 // fades, with a slight pitch drop; each singer repeats it in bouts
-const HANN8=Array.from({length:8},(_,i)=>Math.sin(Math.PI*i/7)**2);
 function suzu(c,t0){
   const d=c.len*(.85+.3*rand()),n=Math.max(4,Math.round(d*c.rate)),curve=new Float32Array(n*8);
   for(let i=0;i<n;i++){const x=i/(n-1),env=Math.min(1,x/.12)*(1-.55*x);for(let j=0;j<8;j++)curve[i*8+j]=HANN8[j]*c.amp*env;}
@@ -134,7 +178,7 @@ return {
   setUniforms(){},
   setRandom(r){rand=r;}, // export: the garden's seeded stream
   buses:[['water','Stream',10],['blossoms','Blossoms, leaves',35],['birds','Birds',40],['frogs','Frogs',50],['insects','Insects',52],
-    ['deer','Deer',55],['bell','Temple bell',60]],
+    ['deer','Deer',55],['chime','Wind chime',58],['bell','Temple bell',60]],
   lifeBuses:['birds','frogs','insects'], // through the engine's softened, reverberant life bus
   audioInit:[
     [20,()=>{N=M.japan={};
@@ -212,6 +256,43 @@ return {
       while(k>0){if(rand()<k){const tt=t+rand()*step,a=(.01+.025*rand())*wet,n=1+Math.floor(rand()*4);
         for(let i=0;i<n;i++)burst(tt+i*(.012+rand()*.03),M.white,'bandpass',2200+rand()*4000,1.4,a*(1-i*.15),.008+rand()*.03,rand()*1.6-.8,M.bus.blossoms,rand);}
         k-=1;}
+    }],
+    // summer (S.summerLife), built on first use like autumn's sounds, so the other seasons' exports keep theirs
+    [46,({t,step,day,calm})=>{
+      if(!S.summerLife){if(N.semi)for(const g of N.semi)g.gain.setTargetAtTime(0,t,.5);return;}
+      if(!N.semi){
+        // aburazemi chorus: high bands of noise (fixed loop offsets), sizzling a little in level
+        N.semi=[[-.55,.7,4300],[.45,3.1,5600]].map(([pan,off,f])=>{const s=AC.createBufferSource();s.buffer=M.white;s.loop=true;s.start(0,off);
+          const p=AC.createStereoPanner();p.pan.value=pan;const g=gain(0);
+          chain(s,p,filt('bandpass',f,2.2),filt('highpass',3000),g,M.bus.insects);return g;});
+        N.minNext=0;
+        N.higu=Array.from({length:4},(_,i)=>({pan:rand()*1.6-.8,f:4300+rand()*600,rate:9+rand()*3,next:0,th:i/4,amp:.012+.03*rand()}));
+      }
+      // the cicadas sing in the heat: from mid morning, loudest early afternoon, hushed by cloud and silent in rain
+      const heat=sstep(.3,.4,tod)*(1-sstep(.7,.75,tod))*(1-cur.rain)*(1-cur.dark*.8);
+      for(const g of N.semi)g.gain.setTargetAtTime(.07*heat*(.75+.5*rand()),t,.2);
+      if(t>N.minNext){N.minNext=t+4+rand()*10;if(rand()<heat)minmin(t+.05,rand()*1.4-.7,.04+.06*rand());}
+      // higurashi at dusk and before dawn, answering one another
+      const dim=(Math.exp(-(((tod-.765)/.025)**2))+.7*Math.exp(-(((tod-.235)/.02)**2)))*(1-cur.rain);
+      for(const c of N.higu){
+        if(c.next<t)c.next=t+rand()*3;
+        if(c.next<t+.25){if(c.th<dim*.999)c.next+=higurashi(c,c.next)+4+rand()*8;else c.next+=1+rand()*2;}
+      }
+    }],
+    [58,({t,step,w})=>{
+      // the fūrin rings in the breeze: struck more often as the wind rises, a few quick strikes as the clapper swings
+      if(!S.summerLife)return;
+      if(!N.furin){
+        const out=gain(1),p=AC.createStereoPanner();p.pan.value=.3;out.connect(p).connect(M.bus.chime);
+        N.furin=FURIN.map(([r,a,dec])=>{const o=AC.createOscillator();o.frequency.value=2350*r;const g=gain(0);o.connect(g).connect(out);o.start();return{g,a,dec};});
+        N.furinNext=0;
+      }
+      const br=sstep(.35,1.1,w);
+      if(t>N.furinNext&&rand()<(.08+.9*br)*step*4){
+        const n=1+Math.floor(rand()*3*br+rand());let tt=t+rand()*.1;
+        for(let i=0;i<n;i++){furin(tt,.03*(.5+.5*rand())*(1-i*.25)*(1-.5*cur.rain));tt+=.12+rand()*.3;}
+        N.furinNext=tt+.2;
+      }
     }],
     [60,({t})=>{
       // the temple bell at dusk: a slow series of strikes while the lanterns are being lit

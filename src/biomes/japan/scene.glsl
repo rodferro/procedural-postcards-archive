@@ -51,6 +51,10 @@ vec4 islet(vec2 p,float i){
       c=mix(vec3(.30,.34,.16),vec3(.40,.43,.20),step(.5,hh));
       if(mound>.3&&n2(p*vec2(70.,90.)+i*5.)>.45) c=mix(vec3(.50,.13,.09),vec3(.68,.22,.11),step(.5,hh));
     }
+    if(SUM){ // summer: lush moss, and the azalea mounds are hydrangeas (ajisai), blue to violet
+      c=mix(vec3(.14,.30,.14),vec3(.22,.40,.18),step(.5,hh));
+      if(mound>.3&&n2(p*vec2(70.,90.)+i*5.)>.45) c=mix(n2(p*30.+i)<.5?vec3(.36,.42,.74):vec3(.52,.40,.70),vec3(.62,.66,.90),step(.6,hh));
+    }
   }else if(p.y<top){
     // boulders: cells of a jittered grid, each lit on its upper side, with dark cracks between them
     hit=true;
@@ -158,6 +162,11 @@ vec4 cherry(vec2 q,float bx,float dir,vec2 v){
       cK=bestK; // at night the leaves don't glow like the pale blossoms: only the lanterns' wash lights them
       return vec4(bc*mix(L,vec3(1.),.02)+bc*vec3(1.,.6,.45)*yoz*.5*(1.-smoothstep(.4,.9,q.y)),1.);
     }
+    if(SUM){ // summer: deep green leaf, the sunlit tops a brighter yellow-green; dark at night like the maples
+      bc=lv<.28?vec3(.06,.15,.08):lv<.5?vec3(.11,.25,.12):lv<.72?vec3(.19,.37,.16):vec3(.33,.52,.22);
+      cK=bestK;
+      return vec4(bc*mix(L,vec3(1.),.02)+bc*vec3(1.,.75,.5)*yoz*.4*(1.-smoothstep(.4,.9,q.y)),1.);
+    }
     // yozakura: at night the lit lanterns below wash the blossoms warm pink, most on the lower branches
     cK=bestK;
     return vec4(bc*mix(L,vec3(1.),.08)+bc*vec3(1.,.55,.5)*yoz*(1.-smoothstep(.45,1.05,q.y)),1.);
@@ -213,6 +222,7 @@ vec3 biomeScene(vec2 q){
     dawnH=smoothstep(.20,.245,uTod)*(1.-smoothstep(.34,.45,uTod))*(1.-uRain)*(1.-smoothstep(.9,1.4,uWind));
     hazeC=mix(skyH*1.02+.05,vec3(.90,.89,.88)*L,.6);
   }
+  if(SUM) hazeC=mix(skyH*1.04+.04,vec3(.86,.90,.96)*L,.5); // summer: a cool, pale morning mist
   BX=aspect*.5; BW=.27*fsJ; BA=.085*fsJ; BY=hy-(.08+.04*fsJ);
   RX=aspect*.24; RY=shoreJ(RX)+.045;
   SEGW=aspect/ceil(aspect/.42); YTOP=.2;
@@ -266,6 +276,35 @@ vec3 biomeScene(vec2 q){
     // petals floating on the pond, drifting with the wind; foreshortened by the perspective
     vec2 P=vec2(q.x*wZf*1.2+dcyc(.02,289.),wZf*.9);
     vec2 ci=mod(floor(P),289.);
+    if(SUM){ // summer: lotus pads in a few patches, anchored, with pink flowers held above them. Rows are spaced in
+      // log depth, so a row's height on screen scales like a pad's size; each pad is drawn as a screen-space ellipse
+      // around its projected center, so it stays round and level at any depth
+      float lz=log(wZf)*1.9,cz=floor(lz),zr=exp((cz+.5)/1.9);
+      vec2 c2=vec2(floor((q.x-aspect*.5)*zr*.6),cz);
+      // patches cluster by the islets and toward the frame's edges, leaving open water under the bridge; none in the
+      // nearest rows
+      float px2=(c2.x+.5)/(zr*.6)+aspect*.5,near=max(max(exp(-pow((px2-IX(0.))/(.16*fsJ),2.)),exp(-pow((px2-IX(1.))/(.16*fsJ),2.))),smoothstep(aspect*.3,aspect*.08,min(px2,aspect-px2)));
+      near*=1.-smoothstep(.35,.1,abs(px2-BX)/max(BW,.01))*.9;
+      if(zr>4.&&n2(c2*vec2(.35,.6)+7.)*.6+near*.75>.57&&hash21(c2+71.)<.85){
+        float zp=exp((cz+.5+(hash21(c2+5.)-.5)*.3)/1.9);
+        vec2 pc=vec2((c2.x+.5+(hash21(c2+9.)-.5)*.4)/(zp*.6)+aspect*.5,hy+.025-1./zp);
+        float rx=min((.13+.3*pow(hash21(c2+13.),1.5))/(zp*.6),.08),ry=rx*.3; // small to large pads
+        if(rx*H>4.){
+          vec2 d=(q-pc)/vec2(rx,ry);
+          float a=atan(d.y,d.x)-hash21(c2+2.)*TAU;
+          if(length(d)<1.&&abs(mod(a,TAU)-.2)>.2){ // a pad with its notch, its far half catching more sky
+            float lv=step(.5,hash21(floor(q*H)+c2))*.15+(d.y>0.?.15:0.)+(length(d)>.8?.12:0.);
+            col=mix(vec3(.09,.22,.11),vec3(.24,.44,.19),lv+.3)*L*(.9+.3*wWav);
+          }
+          if(hash21(c2+29.)<.3&&rx*H>6.){ // a flower on the larger pads: a bright pink cup on a short stem
+            float fr=max(1.8/H,rx*.24);vec2 fc=pc+vec2(0.,ry*.3+fr*1.5);
+            vec2 e=(q-fc)/vec2(fr,fr*.85);
+            if(length(e)<1.) col=(e.y>.25?vec3(1.,.88,.92):e.y>-.35?vec3(1.,.52,.70):vec3(.86,.30,.50))*mix(L,vec3(1.),.08);
+            else if(abs(q.x-pc.x)<.5/H&&q.y>pc.y&&q.y<fc.y) col=vec3(.16,.30,.13)*L;
+          }
+        }
+      }
+    }else
     if(!AUT){
     if(H/(.9*wZf*wZf)>4.&&hash21(ci+51.)<.22){
       vec2 f=fract(P)-.5-.6*(vec2(hash21(ci+3.),hash21(ci+8.))-.5);
@@ -310,6 +349,7 @@ vec3 biomeScene(vec2 q){
         float lh=hash21(floor(q*H)+7.3),lk=hash21(floor(q*H)+2.9);
         if(lh>.93-.05*smoothstep(shore-.025,shore,q.y)) gc=lk<.45?vec3(.70,.16,.10):lk<.75?vec3(.84,.40,.13):vec3(.88,.70,.22);
       }
+      if(SUM) gc=hash21(floor(q*H)+7.3)>.985&&!(q.y<.058&&q.y>.022)?vec3(.92,.90,.70):g0*vec3(.85,1.,.85); // a few clover flowers
       col=gc*L*.95;
     }
   }
@@ -358,6 +398,7 @@ vec3 biomeScene(vec2 q){
   float pd=((.004+.008*gst)+gst*gst*.3*cloud)*(1.-.7*uRain);
   if(AUT) pd=((.004+.008*gst)+gst*gst*.1*cloud)*(1.-.7*uRain)*.7; // leaves: fewer than the petals, larger, and a gust
                                                                       // sends a flurry, not a blizzard
+  if(SUM) pd=0.; // summer: no petals
   // at night the petals catch the light, so they read as pale flecks: faint moonlight everywhere, warm lantern light
   // near the string (strongest around its height and the nearest lantern) and the pond's lanterns
   vec3 plit=vec3(.5,.52,.64)*night*(1.-.5*uCov)*(.6+.4*smoothstep(0.,.15,moonUp))
@@ -375,6 +416,8 @@ vec3 biomeScene(vec2 q){
       col=mix(col,max(pf,pc*plit),.95);
     }
   }
+  // summer nights: fireflies (hotaru) over the pond and along the bank
+  if(SUM&&night>.05&&uRain<.2) col=fireflies(q,col,shore+.02,.2);
   // the lighting pass: shafts only where the canopies don't cover, thicker in the dawn haze; motes rarer than the lake's
   return lightPass(q,col,1.-.85*canA,dawnH*my,.35,vec4(8.,.42,.9,.25));
 }

@@ -238,6 +238,19 @@ bool tumble(vec2 q,int k,float gst,float dens,vec2 sz,out float h,out float hc,o
   if(abs(dot(d,r))<(fk<1.5?.9:1.5)*sz.x&&abs(dot(d,vec2(-r.y,r.x)))<.55*sz.y){hc=hash21(ci+fk*7.+2.);return true;}
   return false;
 }
+// ---- fireflies: 14 blinking points wandering over the band y0..y0+yh (y0 may vary per pixel, e.g. a shoreline)
+vec3 fireflies(vec2 q,vec3 col,float y0,float yh){
+  for(int i=0;i<14;i++){
+    float fi=float(i);
+    vec2 fp2=vec2(hash11(fi*3.1+uSeed)*aspect,y0+yh*hash11(fi*7.7+uSeed));
+    fp2+=vec2(sin(cyc(.3,TAU)+fi)*.03,sin(cyc(.45,TAU)+fi*2.)*.015);
+    float blink=pow(max(0.,sin(cyc(.8,TAU)+fi*5.3)),6.);
+    float d=length((q-fp2)*H);
+    if(d<1.) col=mix(col,vec3(1.,.95,.45),blink*night);
+    else if(d<2.2) col+=vec3(.4,.38,.1)*blink*night*.35;
+  }
+  return col;
+}
 // ---- lighting pass (uLight 1; with 0 nothing here changes a pixel): rim light on silhouettes, slightly deeper shadows
 // at low sun, god rays and dust motes. lightSetup() runs from main(); biomes add rims where they draw silhouettes
 // (rimD) and finish biomeScene() with lightPass(). Everything keys off LS, which is 0 with the sun high, below the
@@ -579,21 +592,11 @@ vec3 biomeScene(vec2 q){
   }
 
   // fireflies
-  if(night>.05&&uRain<.2&&uSeason<.5){ // fireflies: summer only
-    for(int i=0;i<14;i++){
-      float fi=float(i);
-      vec2 fp2=vec2(hash11(fi*3.1+uSeed)*aspect,shore+.01+.13*hash11(fi*7.7+uSeed));
-      fp2+=vec2(sin(cyc(.3,TAU)+fi)*.03,sin(cyc(.45,TAU)+fi*2.)*.015);
-      float blink=pow(max(0.,sin(cyc(.8,TAU)+fi*5.3)),6.);
-      float d=length((q-fp2)*H);
-      if(d<1.) col=mix(col,vec3(1.,.95,.45),blink*night);
-      else if(d<2.2) col+=vec3(.4,.38,.1)*blink*night*.35;
-    }
-  }
+  if(night>.05&&uRain<.2&&uSeason<.5) col=fireflies(q,col,shore+.01,.13); // fireflies: summer only
   return lightPass(q,col,1.-fgA,med,1.,vec4(4.5,.42,.88,.34)); // a few wide, soft beams, behind the foreground
 }
 </script>
-<script id="glsl-japan" type="x-shader/x-fragment">// Japanese garden biome. Seasons: uSeason 0 spring, 1 autumn (momiji).
+<script id="glsl-japan" type="x-shader/x-fragment">// Japanese garden biome. Seasons: uSeason 0 spring, 1 autumn (momiji), 2 summer.
 // Layout: far, a snow-capped volcanic cone, hills with a pagoda (left) and a torii on the far bank (right), all in
 // world() and reflected; middle, the pond with the red arched bridge and a stone lantern on a rock, which reflect
 // about their own waterlines; near, the bank with a gravel path, a string of paper lanterns and two framing cherry
@@ -607,6 +610,7 @@ float SEGW, YTOP;   // paper lantern string: span between posts, height of the p
 float yoz;          // yozakura: how much the lit lanterns warm the blossoms at night
 float cK;           // set by cherry(): how far inside the canopy outline the last hit was (-1 for trunk and branches)
 bool AUT;           // autumn: maples for the cherries, falling leaves, valley mist, a large full moon
+bool SUM;           // summer: trees in leaf, lotus on the pond, heat haze, no snow on the massif, fireflies
 
 // ---- lanterns: lit one by one from just before sunset, in the order of their numbers i, and put out one by one
 // after dawn. Numbers: 0 the stone lantern, 1-2 the bridge's end-post lanterns, 3-4 those by the torii, 5 on the
@@ -680,13 +684,30 @@ float torii(vec2 p,float s){
 }
 
 void biomeSetup(){
-  AUT=uSeason>.5;
+  AUT=uSeason>.5&&uSeason<1.5;
+  SUM=uSeason>1.5&&uSeason<2.5;
   hy=aspect<1.?.50:.44;
   fsJ=clamp(aspect/1.6,.5,1.);
 }
 // spring: a pastel lavender-pink horizon and softer, slightly warm light. Autumn: a clear deep blue over an amber
 // horizon, and light that turns golden through the afternoon and richer at sunset
 void biomeLight(){
+  if(SUM){ // summer: a pale, hazy horizon and strong light by day; a cool, pale dawn and a golden sunset (the higurashi hour)
+    skyH=mix(skyH,vec3(.86,.90,.92)*(.25+.75*dayAmt),.32*dayAmt);
+    skyZ=mix(skyZ,skyZ*vec3(.95,1.,1.02)+.02,.5*dayAmt);
+    L*=vec3(1.03,1.01,.96);
+    float cl=1.-.7*uCov;
+    if(uTod<.5){ // dawn: pearl and lilac-blue instead of the engine's orange
+      skyH=mix(skyH,vec3(.82,.84,.94)*(.55+.45*dayAmt),.55*twi*cl);
+      skyZ=mix(skyZ,skyZ*vec3(.92,.98,1.08),.4*twi);
+      L=mix(L,vec3(.92,.94,1.02)*max(L.g,.5),.35*twi);
+    }else{ // sunset: deep gold
+      skyH=mix(skyH,vec3(1.,.64,.30)*(.6+.4*dayAmt),.5*twi*cl);
+      skyZ=mix(skyZ,skyZ*vec3(1.08,.95,.82)+vec3(.04,.02,0.),.3*twi*cl);
+      L=mix(L,vec3(1.14,.76,.42),.3*twi);
+    }
+    return;
+  }
   if(AUT){
     float aft=smoothstep(.5,.68,uTod)*(1.-smoothstep(.76,.79,uTod));
     skyH=mix(skyH,vec3(.98,.82,.60)*(.25+.75*dayAmt),.2*dayAmt+.18*twi);
@@ -747,14 +768,25 @@ vec3 world(vec2 q,bool refl){
       vec3 a=pk<.36?vec3(.20,.30,.20):pk<.5?vec3(.58,.17,.12):pk<.62?vec3(.72,.34,.13):pk<.7?vec3(.78,.62,.20):vec3(.55,.26,.14);
       hill=a*mix(.85,1.08,step(.5,g));
     }
-    c=mix(hill*L,skyH,.3+uDark*.3);
+    if(SUM){ // summer: deep, dense greens; sunlit slopes lighter, shaded ones and the forest at the foot darker
+      float pk=n2(q*vec2(14.,22.)+vec2(3.,7.));
+      hill=(pk<.45?vec3(.11,.24,.13):vec3(.16,.32,.16))*mix(.85,1.1,step(.5,g));
+      float lf=litF(hillJ(q.x+lightSide*.03)<q.y+.006);
+      hill*=mix(.72,1.3,lf)*mix(.7,1.,smoothstep(hy,hy+.03,q.y));
+    }
+    c=mix(hill*L,skyH,SUM?.2+uDark*.3:.3+uDark*.3);
   }else if(q.y<ch){
     float lf=litF(cone(q.x+lightSide*.03)<q.y+.015);
     vec3 rock=mix(vec3(.34,.37,.52),vec3(.47,.50,.65),lf);
     float sl=hy+.19+.04*(fbm1(q.x*11.)-.5)-.06*pow(n1(q.x*34.+3.),3.); // ragged snowline, with streaks down the gullies
     if(AUT) sl+=.035; // only the first snow on the summit
+    if(SUM){ // no snow; forest climbing the lower slopes
+      sl=9.;
+      if(q.y<hy+.085+.03*fbm1(q.x*7.+5.)) rock=mix(vec3(.18,.29,.20),vec3(.26,.38,.25),lf);
+    }
     if(q.y>sl) rock=mix(vec3(.72,.76,.88),vec3(.96,.96,1.),lf);
-    c=mix(rock*L,skyH,.42+uDark*.4);
+    c=mix(rock*L,skyH,SUM?.3+uDark*.4:.42+uDark*.4); // summer: less veiled, so it holds against the pale sky
+    if(SUM&&q.y>ch-1.5/H) c=mix(c,rock*L*1.25,.5*dayAmt); // a lit skyline
   }else{c=sky(q);if(AUT) c=bigMoon(q,c);}
   // pagoda on the left hill
   float px=pagX();
@@ -784,7 +816,8 @@ vec3 world(vec2 q,bool refl){
         tc=tk<.42?mix(vec3(.60,.13,.10),vec3(.84,.26,.14),lf):tk<.62?mix(vec3(.74,.34,.12),vec3(.93,.52,.18),lf):
           tk<.78?mix(vec3(.80,.64,.16),vec3(.97,.84,.30),lf):mix(vec3(.18,.31,.20),vec3(.28,.45,.27),lf);
       }
-      c=mix(tc*L,skyH,.16+uDark*.3);
+      if(SUM) tc=hash21(vec2(ci,6.))<.5?mix(vec3(.06,.15,.08),vec3(.13,.27,.13),lf):mix(vec3(.10,.22,.12),vec3(.20,.36,.18),lf);
+      c=mix(tc*L,skyH,(SUM?.08:.16)+uDark*.3);
     }else if(abs(q.x-cc.x)<.0014&&q.y<cc.y) c=mix(vec3(.18,.13,.11)*L,skyH,.2);
   }
   // torii on the far bank, flanked by two small stone lanterns
@@ -803,7 +836,9 @@ vec3 world(vec2 q,bool refl){
     if(on>0.) c+=LAMP*on*glow(lp,vec2(0.,.02),140.)*.45;
   }
   // pastel haze over the far bank, thicker at dawn
-  c=mix(c,hazeC,exp(-pow((q.y-hy)/.06,2.))*(.24+.4*dawnH));
+  c=mix(c,hazeC,exp(-pow((q.y-hy)/.06,2.))*((SUM?.12:.24)+.4*dawnH));
+  // summer: heat haze, a pale veil over the distance that rises with the day and thins in rain
+  if(SUM) c=mix(c,hazeC,exp(-(q.y-hy)/.18)*.12*dayAmt*(1.-.6*uRain));
   // autumn morning: banks of valley mist drifting across the foot of the hills and the massif's lower slopes
   if(AUT&&dawnH>0.) for(int k=0;k<2;k++){
     float fk=float(k),my=hy+.035+fk*.06+.012*(fbm1(q.x*2.3+fk*7.)-.5);
@@ -866,6 +901,10 @@ vec4 islet(vec2 p,float i){
     if(AUT){
       c=mix(vec3(.30,.34,.16),vec3(.40,.43,.20),step(.5,hh));
       if(mound>.3&&n2(p*vec2(70.,90.)+i*5.)>.45) c=mix(vec3(.50,.13,.09),vec3(.68,.22,.11),step(.5,hh));
+    }
+    if(SUM){ // summer: lush moss, and the azalea mounds are hydrangeas (ajisai), blue to violet
+      c=mix(vec3(.14,.30,.14),vec3(.22,.40,.18),step(.5,hh));
+      if(mound>.3&&n2(p*vec2(70.,90.)+i*5.)>.45) c=mix(n2(p*30.+i)<.5?vec3(.36,.42,.74):vec3(.52,.40,.70),vec3(.62,.66,.90),step(.6,hh));
     }
   }else if(p.y<top){
     // boulders: cells of a jittered grid, each lit on its upper side, with dark cracks between them
@@ -974,6 +1013,11 @@ vec4 cherry(vec2 q,float bx,float dir,vec2 v){
       cK=bestK; // at night the leaves don't glow like the pale blossoms: only the lanterns' wash lights them
       return vec4(bc*mix(L,vec3(1.),.02)+bc*vec3(1.,.6,.45)*yoz*.5*(1.-smoothstep(.4,.9,q.y)),1.);
     }
+    if(SUM){ // summer: deep green leaf, the sunlit tops a brighter yellow-green; dark at night like the maples
+      bc=lv<.28?vec3(.06,.15,.08):lv<.5?vec3(.11,.25,.12):lv<.72?vec3(.19,.37,.16):vec3(.33,.52,.22);
+      cK=bestK;
+      return vec4(bc*mix(L,vec3(1.),.02)+bc*vec3(1.,.75,.5)*yoz*.4*(1.-smoothstep(.4,.9,q.y)),1.);
+    }
     // yozakura: at night the lit lanterns below wash the blossoms warm pink, most on the lower branches
     cK=bestK;
     return vec4(bc*mix(L,vec3(1.),.08)+bc*vec3(1.,.55,.5)*yoz*(1.-smoothstep(.45,1.05,q.y)),1.);
@@ -1029,6 +1073,7 @@ vec3 biomeScene(vec2 q){
     dawnH=smoothstep(.20,.245,uTod)*(1.-smoothstep(.34,.45,uTod))*(1.-uRain)*(1.-smoothstep(.9,1.4,uWind));
     hazeC=mix(skyH*1.02+.05,vec3(.90,.89,.88)*L,.6);
   }
+  if(SUM) hazeC=mix(skyH*1.04+.04,vec3(.86,.90,.96)*L,.5); // summer: a cool, pale morning mist
   BX=aspect*.5; BW=.27*fsJ; BA=.085*fsJ; BY=hy-(.08+.04*fsJ);
   RX=aspect*.24; RY=shoreJ(RX)+.045;
   SEGW=aspect/ceil(aspect/.42); YTOP=.2;
@@ -1082,6 +1127,35 @@ vec3 biomeScene(vec2 q){
     // petals floating on the pond, drifting with the wind; foreshortened by the perspective
     vec2 P=vec2(q.x*wZf*1.2+dcyc(.02,289.),wZf*.9);
     vec2 ci=mod(floor(P),289.);
+    if(SUM){ // summer: lotus pads in a few patches, anchored, with pink flowers held above them. Rows are spaced in
+      // log depth, so a row's height on screen scales like a pad's size; each pad is drawn as a screen-space ellipse
+      // around its projected center, so it stays round and level at any depth
+      float lz=log(wZf)*1.9,cz=floor(lz),zr=exp((cz+.5)/1.9);
+      vec2 c2=vec2(floor((q.x-aspect*.5)*zr*.6),cz);
+      // patches cluster by the islets and toward the frame's edges, leaving open water under the bridge; none in the
+      // nearest rows
+      float px2=(c2.x+.5)/(zr*.6)+aspect*.5,near=max(max(exp(-pow((px2-IX(0.))/(.16*fsJ),2.)),exp(-pow((px2-IX(1.))/(.16*fsJ),2.))),smoothstep(aspect*.3,aspect*.08,min(px2,aspect-px2)));
+      near*=1.-smoothstep(.35,.1,abs(px2-BX)/max(BW,.01))*.9;
+      if(zr>4.&&n2(c2*vec2(.35,.6)+7.)*.6+near*.75>.57&&hash21(c2+71.)<.85){
+        float zp=exp((cz+.5+(hash21(c2+5.)-.5)*.3)/1.9);
+        vec2 pc=vec2((c2.x+.5+(hash21(c2+9.)-.5)*.4)/(zp*.6)+aspect*.5,hy+.025-1./zp);
+        float rx=min((.13+.3*pow(hash21(c2+13.),1.5))/(zp*.6),.08),ry=rx*.3; // small to large pads
+        if(rx*H>4.){
+          vec2 d=(q-pc)/vec2(rx,ry);
+          float a=atan(d.y,d.x)-hash21(c2+2.)*TAU;
+          if(length(d)<1.&&abs(mod(a,TAU)-.2)>.2){ // a pad with its notch, its far half catching more sky
+            float lv=step(.5,hash21(floor(q*H)+c2))*.15+(d.y>0.?.15:0.)+(length(d)>.8?.12:0.);
+            col=mix(vec3(.09,.22,.11),vec3(.24,.44,.19),lv+.3)*L*(.9+.3*wWav);
+          }
+          if(hash21(c2+29.)<.3&&rx*H>6.){ // a flower on the larger pads: a bright pink cup on a short stem
+            float fr=max(1.8/H,rx*.24);vec2 fc=pc+vec2(0.,ry*.3+fr*1.5);
+            vec2 e=(q-fc)/vec2(fr,fr*.85);
+            if(length(e)<1.) col=(e.y>.25?vec3(1.,.88,.92):e.y>-.35?vec3(1.,.52,.70):vec3(.86,.30,.50))*mix(L,vec3(1.),.08);
+            else if(abs(q.x-pc.x)<.5/H&&q.y>pc.y&&q.y<fc.y) col=vec3(.16,.30,.13)*L;
+          }
+        }
+      }
+    }else
     if(!AUT){
     if(H/(.9*wZf*wZf)>4.&&hash21(ci+51.)<.22){
       vec2 f=fract(P)-.5-.6*(vec2(hash21(ci+3.),hash21(ci+8.))-.5);
@@ -1126,6 +1200,7 @@ vec3 biomeScene(vec2 q){
         float lh=hash21(floor(q*H)+7.3),lk=hash21(floor(q*H)+2.9);
         if(lh>.93-.05*smoothstep(shore-.025,shore,q.y)) gc=lk<.45?vec3(.70,.16,.10):lk<.75?vec3(.84,.40,.13):vec3(.88,.70,.22);
       }
+      if(SUM) gc=hash21(floor(q*H)+7.3)>.985&&!(q.y<.058&&q.y>.022)?vec3(.92,.90,.70):g0*vec3(.85,1.,.85); // a few clover flowers
       col=gc*L*.95;
     }
   }
@@ -1174,6 +1249,7 @@ vec3 biomeScene(vec2 q){
   float pd=((.004+.008*gst)+gst*gst*.3*cloud)*(1.-.7*uRain);
   if(AUT) pd=((.004+.008*gst)+gst*gst*.1*cloud)*(1.-.7*uRain)*.7; // leaves: fewer than the petals, larger, and a gust
                                                                       // sends a flurry, not a blizzard
+  if(SUM) pd=0.; // summer: no petals
   // at night the petals catch the light, so they read as pale flecks: faint moonlight everywhere, warm lantern light
   // near the string (strongest around its height and the nearest lantern) and the pond's lanterns
   vec3 plit=vec3(.5,.52,.64)*night*(1.-.5*uCov)*(.6+.4*smoothstep(0.,.15,moonUp))
@@ -1191,6 +1267,8 @@ vec3 biomeScene(vec2 q){
       col=mix(col,max(pf,pc*plit),.95);
     }
   }
+  // summer nights: fireflies (hotaru) over the pond and along the bank
+  if(SUM&&night>.05&&uRain<.2) col=fireflies(q,col,shore+.02,.2);
   // the lighting pass: shafts only where the canopies don't cover, thicker in the dawn haze; motes rarer than the lake's
   return lightPass(q,col,1.-.85*canA,dawnH*my,.35,vec4(8.,.42,.9,.25));
 }
@@ -1311,7 +1389,8 @@ const easeTo=(c,tg,dt)=>{const k=1-Math.exp(-dt/7);for(const key of WK){c[key]+=
 // the targets for a state in the current season: a season's wx can replace any of them (e.g. gentler showers)
 const wxT=k=>S.wx?.[k]||WX[k];
 const seedU=()=>(seed%997)*.731;
-const pick=s=>{let r=Math.random();for(const[n,p]of NEXT[s]){if((r-=p)<=0)return n;}return s;};
+// a season's next(tod) can replace the odds by time of day (e.g. the garden's late-afternoon summer storms)
+const pick=s=>{let r=Math.random();for(const[n,p]of(S.next?.(tod)||NEXT)[s]){if((r-=p)<=0)return n;}return s;};
 const wxSel=$('wx');
 function stepWeather(dt,dayLenSec){
   if(wMode==='auto'){wLeft-=dt;if(wLeft<=0){wState=pick(wState);wLeft=Math.max(40,(.06+Math.random()*.12)*dayLenSec);updLabel();}}
@@ -1697,17 +1776,28 @@ return {
     [80,x=>{if(S.autumnLife)autumnTick(x);}]]
 };
 })();
-// ---------- biome: Japanese garden (spring) ----------
+// ---------- biome: Japanese garden (spring, summer, autumn) ----------
 // Everything Japan-specific lives inside this function; the engine only sees the descriptor it returns.
 BIOMES.japan=(()=>{
 // engine traits as in the lake (see src/biomes/lake/biome.js); wx: gentler showers, and heavy rain without lightning
 // in place of a storm; rainLevel: the rain's hiss and patter at half the lake's level. The garden's own: frogs,
 // warbler (the uguisu's spring song), autumnLife
+// summer weather: clear mornings and evenings with a rare shower; in the late afternoon clouds build and break as a
+// thunderstorm, which passes back through rain
+const SUMMER_DAY={clear:[['clear',.6],['cloudy',.4]],cloudy:[['clear',.6],['cloudy',.3],['rain',.1]],rain:[['cloudy',.8],['rain',.2]],storm:[['rain',1]]};
+const YUDACHI={clear:[['cloudy',1]],cloudy:[['cloudy',.2],['rain',.8]],rain:[['storm',.75],['rain',.25]],storm:[['storm',.3],['rain',.7]]};
 const seasons={
   spring:{id:0,menu:'Spring',label:'Cherry blossom pond',names:{rain:'Showers',storm:'Heavy rain',flurries:'Drizzle'},
     snow:false,lightning:false,windPitch:1.05,windBoost:0,rainLevel:.5,
     wx:{rain:{cov:.9,rain:.42,dark:.26},storm:{cov:1,rain:.8,dark:.44},flurries:{cov:.7,rain:.18,dark:.1}},
     frogs:true,warbler:true},
+  // summer: real thunderstorms (yūdachi) that build in the late afternoon (next: the weather odds by time of day), the
+  // garden's only lightning; the garden's own: summerLife (cicadas by day, higurashi at dawn and dusk, the fūrin)
+  summer:{id:2,menu:'Summer',label:'Summer pond',names:{rain:'Showers',storm:'Thunderstorm',flurries:'Drizzle'},
+    snow:false,lightning:true,windPitch:1.05,windBoost:0,rainLevel:.7,
+    wx:{rain:{cov:.9,rain:.5,dark:.3},storm:{cov:1,rain:.95,dark:.58},flurries:{cov:.7,rain:.18,dark:.1}},
+    next:t=>t>.55&&t<.74?YUDACHI:SUMMER_DAY,
+    frogs:true,warbler:false,summerLife:true},
   // autumn (momiji): the garden's own traits: no frogs and no warbler song; bell crickets at night, a distant deer at
   // dusk, dry leaves rustling in the gusts (autumnLife)
   autumn:{id:1,menu:'Autumn',label:'Maple pond',names:{rain:'Showers',storm:'Heavy rain',flurries:'Drizzle'},
@@ -1775,6 +1865,7 @@ function bubble(t0,pan,f,amp,dest){
   v.g.gain.setValueAtTime(0,t0);v.g.gain.linearRampToValueAtTime(amp,t0+.004);v.g.gain.exponentialRampToValueAtTime(.0001,t0+.05);
   v.start(t0,t0+.06);
 }
+const HANN8=Array.from({length:8},(_,i)=>Math.sin(Math.PI*i/7)**2);
 // tree frog (amagaeru): a burst of rapid pulses on a nasal tone
 const HANN=Array.from({length:12},(_,i)=>Math.sin(Math.PI*i/11)**2);
 function frog(c,t0){
@@ -1786,9 +1877,41 @@ function frog(c,t0){
   g.gain.setValueCurveAtTime(curve,t0,n*pd);o.start(t0);o.stop(t0+n*pd+.02);
   return n*pd;
 }
+// summer cicadas. Aburazemi: a sizzling high hiss (the bed, N.semi). Minminzemi: a buzzy "miiin-min-min-min" phrase, a
+// pulse train (sawtooth) heard through a narrow band that glides up on each "min"
+function minmin(t0,pan,amp){
+  const o=AC.createOscillator(),bp=filt('bandpass',3600,6),g=AC.createGain(),p=AC.createStereoPanner();
+  o.type='sawtooth';g.gain.value=0;p.pan.value=pan;o.connect(bp).connect(g).connect(p).connect(M.bus.insects);
+  const k=.94+rand()*.12,n=5+Math.floor(rand()*6);let t=t0;
+  o.frequency.setValueAtTime(260*k,t);bp.frequency.setValueAtTime(3300*k,t);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+1.1);bp.frequency.linearRampToValueAtTime(3900*k,t+1.2);t+=1.3; // "miiin"
+  for(let i=0;i<n;i++){const d=.26+rand()*.06;
+    bp.frequency.setValueAtTime(3300*k,t);bp.frequency.linearRampToValueAtTime(4000*k,t+d*.5);bp.frequency.linearRampToValueAtTime(3700*k,t+d);
+    g.gain.setValueAtTime(amp*.25,t);g.gain.linearRampToValueAtTime(amp,t+d*.35);g.gain.linearRampToValueAtTime(amp*.3,t+d);t+=d+.05;}
+  bp.frequency.linearRampToValueAtTime(3200*k,t+1.4);g.gain.linearRampToValueAtTime(0,t+1.5); // "miii..." dying away
+  o.start(t0);o.stop(t+1.6);
+}
+// higurashi (evening cicada), at dawn and dusk: a clear, fast "kana-kana-kana", pulses near 4.5 kHz that sink a little
+// and fade over a few seconds
+function higurashi(c,t0){
+  const d=3+rand()*2.5,n=Math.round(d*c.rate),curve=new Float32Array(n*8);
+  for(let i=0;i<n;i++){const x=i/(n-1),env=Math.min(1,x/.06)*Math.pow(1-x,1.4);for(let j=0;j<8;j++)curve[i*8+j]=HANN8[j]*c.amp*env*(i%2?.75:1);}
+  const o=AC.createOscillator(),o2=AC.createOscillator(),hg=gain(.1),g=AC.createGain(),p=AC.createStereoPanner();
+  o.frequency.setValueAtTime(c.f,t0);o.frequency.linearRampToValueAtTime(c.f*.9,t0+d);
+  o2.frequency.setValueAtTime(c.f*2,t0);o2.frequency.linearRampToValueAtTime(c.f*1.8,t0+d);
+  g.gain.value=0;p.pan.value=c.pan;o.connect(g);o2.connect(hg).connect(g);g.connect(p).connect(M.bus.insects);
+  g.gain.setValueCurveAtTime(curve,t0,d);o.start(t0);o2.start(t0);o.stop(t0+d+.02);o2.stop(t0+d+.02);
+  return d;
+}
+// fūrin, a glass wind bell hung by the path: three ringing partials on permanent oscillators, struck by gain
+// automation (no new nodes per strike), with a slight beat on the fundamental
+const FURIN=[[1,1,1.6],[1.003,.5,1.6],[2.71,.35,.7],[5.12,.16,.35]];
+function furin(t0,amp){
+  for(const v of N.furin){const a=amp*v.a;
+    v.g.gain.cancelScheduledValues(t0);v.g.gain.setTargetAtTime(a,t0,.0015);v.g.gain.setTargetAtTime(0,t0+.008,v.dec/4);}
+}
 // suzumushi (bell cricket), autumn nights: a clear "riiin" near 4.5 kHz, a fast train of pulses under a swell that
 // fades, with a slight pitch drop; each singer repeats it in bouts
-const HANN8=Array.from({length:8},(_,i)=>Math.sin(Math.PI*i/7)**2);
 function suzu(c,t0){
   const d=c.len*(.85+.3*rand()),n=Math.max(4,Math.round(d*c.rate)),curve=new Float32Array(n*8);
   for(let i=0;i<n;i++){const x=i/(n-1),env=Math.min(1,x/.12)*(1-.55*x);for(let j=0;j<8;j++)curve[i*8+j]=HANN8[j]*c.amp*env;}
@@ -1833,7 +1956,7 @@ return {
   setUniforms(){},
   setRandom(r){rand=r;}, // export: the garden's seeded stream
   buses:[['water','Stream',10],['blossoms','Blossoms, leaves',35],['birds','Birds',40],['frogs','Frogs',50],['insects','Insects',52],
-    ['deer','Deer',55],['bell','Temple bell',60]],
+    ['deer','Deer',55],['chime','Wind chime',58],['bell','Temple bell',60]],
   lifeBuses:['birds','frogs','insects'], // through the engine's softened, reverberant life bus
   audioInit:[
     [20,()=>{N=M.japan={};
@@ -1911,6 +2034,43 @@ return {
       while(k>0){if(rand()<k){const tt=t+rand()*step,a=(.01+.025*rand())*wet,n=1+Math.floor(rand()*4);
         for(let i=0;i<n;i++)burst(tt+i*(.012+rand()*.03),M.white,'bandpass',2200+rand()*4000,1.4,a*(1-i*.15),.008+rand()*.03,rand()*1.6-.8,M.bus.blossoms,rand);}
         k-=1;}
+    }],
+    // summer (S.summerLife), built on first use like autumn's sounds, so the other seasons' exports keep theirs
+    [46,({t,step,day,calm})=>{
+      if(!S.summerLife){if(N.semi)for(const g of N.semi)g.gain.setTargetAtTime(0,t,.5);return;}
+      if(!N.semi){
+        // aburazemi chorus: high bands of noise (fixed loop offsets), sizzling a little in level
+        N.semi=[[-.55,.7,4300],[.45,3.1,5600]].map(([pan,off,f])=>{const s=AC.createBufferSource();s.buffer=M.white;s.loop=true;s.start(0,off);
+          const p=AC.createStereoPanner();p.pan.value=pan;const g=gain(0);
+          chain(s,p,filt('bandpass',f,2.2),filt('highpass',3000),g,M.bus.insects);return g;});
+        N.minNext=0;
+        N.higu=Array.from({length:4},(_,i)=>({pan:rand()*1.6-.8,f:4300+rand()*600,rate:9+rand()*3,next:0,th:i/4,amp:.012+.03*rand()}));
+      }
+      // the cicadas sing in the heat: from mid morning, loudest early afternoon, hushed by cloud and silent in rain
+      const heat=sstep(.3,.4,tod)*(1-sstep(.7,.75,tod))*(1-cur.rain)*(1-cur.dark*.8);
+      for(const g of N.semi)g.gain.setTargetAtTime(.07*heat*(.75+.5*rand()),t,.2);
+      if(t>N.minNext){N.minNext=t+4+rand()*10;if(rand()<heat)minmin(t+.05,rand()*1.4-.7,.04+.06*rand());}
+      // higurashi at dusk and before dawn, answering one another
+      const dim=(Math.exp(-(((tod-.765)/.025)**2))+.7*Math.exp(-(((tod-.235)/.02)**2)))*(1-cur.rain);
+      for(const c of N.higu){
+        if(c.next<t)c.next=t+rand()*3;
+        if(c.next<t+.25){if(c.th<dim*.999)c.next+=higurashi(c,c.next)+4+rand()*8;else c.next+=1+rand()*2;}
+      }
+    }],
+    [58,({t,step,w})=>{
+      // the fūrin rings in the breeze: struck more often as the wind rises, a few quick strikes as the clapper swings
+      if(!S.summerLife)return;
+      if(!N.furin){
+        const out=gain(1),p=AC.createStereoPanner();p.pan.value=.3;out.connect(p).connect(M.bus.chime);
+        N.furin=FURIN.map(([r,a,dec])=>{const o=AC.createOscillator();o.frequency.value=2350*r;const g=gain(0);o.connect(g).connect(out);o.start();return{g,a,dec};});
+        N.furinNext=0;
+      }
+      const br=sstep(.35,1.1,w);
+      if(t>N.furinNext&&rand()<(.08+.9*br)*step*4){
+        const n=1+Math.floor(rand()*3*br+rand());let tt=t+rand()*.1;
+        for(let i=0;i<n;i++){furin(tt,.03*(.5+.5*rand())*(1-i*.25)*(1-.5*cur.rain));tt+=.12+rand()*.3;}
+        N.furinNext=tt+.2;
+      }
     }],
     [60,({t})=>{
       // the temple bell at dusk: a slow series of strikes while the lanterns are being lit

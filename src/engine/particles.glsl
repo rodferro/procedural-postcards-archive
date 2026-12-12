@@ -17,3 +17,16 @@ bool tumble(vec2 q,int k,float gst,float dens,vec2 sz,out float h,out float hc,o
   if(abs(dot(d,r))<(fk<1.5?.9:1.5)*sz.x&&abs(dot(d,vec2(-r.y,r.x)))<.55*sz.y){hc=hash21(ci+fk*7.+2.);return true;}
   return false;
 }
+// ---- fireflies: 14 blinking points wandering over the band y0..y0+yh (y0 may vary per pixel, e.g. a shoreline)
+vec3 fireflies(vec2 q,vec3 col,float y0,float yh){
+  for(int i=0;i<14;i++){
+    float fi=float(i);
+    vec2 fp2=vec2(hash11(fi*3.1+uSeed)*aspect,y0+yh*hash11(fi*7.7+uSeed));
+    fp2+=vec2(sin(cyc(.3,TAU)+fi)*.03,sin(cyc(.45,TAU)+fi*2.)*.015);
+    float blink=pow(max(0.,sin(cyc(.8,TAU)+fi*5.3)),6.);
+    float d=length((q-fp2)*H);
+    if(d<1.) col=mix(col,vec3(1.,.95,.45),blink*night);
+    else if(d<2.2) col+=vec3(.4,.38,.1)*blink*night*.35;
+  }
+  return col;
+}
