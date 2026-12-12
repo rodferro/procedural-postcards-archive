@@ -73,7 +73,10 @@ const AUDIO_INIT=[
     const conv=AC.createConvolver();conv.buffer=ir;M.life.connect(conv);chain(conv,gain(.22),M.master);
   }]];
 function initAudio(ctx){
-  AC=ctx||new (window.AudioContext||window.webkitAudioContext)();
+  // live: 'playback' trades latency (nothing here needs it low) for larger audio buffers, which ride out load spikes
+  AC=ctx||new (window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});
+  // the audio thread renders a whole device buffer at once, so the tick's lookahead must cover one (two, for margin)
+  if(!ctx)LOOK=Math.max(.08,2*(AC.baseLatency||0));
   for(const[,f]of[...AUDIO_INIT,...B.audioInit].sort((a,b)=>a[0]-b[0]))f();
 }
 // Live, one-shot sounds come from pools of persistent voices retriggered by automation, not a new chain of nodes
@@ -119,7 +122,7 @@ function onBolt(delay=0){ // delay: seconds from now until the flash
   g.gain.setValueCurveAtTime(c,t0,dur);s.connect(lp).connect(g).connect(M.bus.thunder);s.start(t0,rand()*2);s.stop(t0+dur+.1);
 }
 let aAcc=0;
-const LOOK=.08; // live: ticks schedule from this far ahead of the audio clock, so events never land in its past
+let LOOK=.08; // live: ticks schedule from this far ahead of the audio clock, so events never land in its past
 // x: the tick context shared by the steps (t, step, wind, w, and what step 0 adds)
 const AUDIO_TICK=[
   [0,x=>{const t=x.t;

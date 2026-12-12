@@ -1642,7 +1642,10 @@ const AUDIO_INIT=[
     const conv=AC.createConvolver();conv.buffer=ir;M.life.connect(conv);chain(conv,gain(.22),M.master);
   }]];
 function initAudio(ctx){
-  AC=ctx||new (window.AudioContext||window.webkitAudioContext)();
+  // live: 'playback' trades latency (nothing here needs it low) for larger audio buffers, which ride out load spikes
+  AC=ctx||new (window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});
+  // the audio thread renders a whole device buffer at once, so the tick's lookahead must cover one (two, for margin)
+  if(!ctx)LOOK=Math.max(.08,2*(AC.baseLatency||0));
   for(const[,f]of[...AUDIO_INIT,...B.audioInit].sort((a,b)=>a[0]-b[0]))f();
 }
 // Live, one-shot sounds come from pools of persistent voices retriggered by automation, not a new chain of nodes
@@ -1688,7 +1691,7 @@ function onBolt(delay=0){ // delay: seconds from now until the flash
   g.gain.setValueCurveAtTime(c,t0,dur);s.connect(lp).connect(g).connect(M.bus.thunder);s.start(t0,rand()*2);s.stop(t0+dur+.1);
 }
 let aAcc=0;
-const LOOK=.08; // live: ticks schedule from this far ahead of the audio clock, so events never land in its past
+let LOOK=.08; // live: ticks schedule from this far ahead of the audio clock, so events never land in its past
 // x: the tick context shared by the steps (t, step, wind, w, and what step 0 adds)
 const AUDIO_TICK=[
   [0,x=>{const t=x.t;
@@ -2083,7 +2086,8 @@ function hiyodori(t0,pan,amp){
   note(v,t,.28,[2400,2200,1850],amp*.85,.02);t+=.3;
   v.start(t0,t+.05);
 }
-// a bubble or drip from the stream: a short sine rising in pitch
+// a bubble or drip from the stream: a short sine rising in pitch. Live it only plays where pre-rendered loops can't
+// (no OfflineAudioContext, see preLoop)
 function bubble(t0,pan,f,amp,dest){
   if(!OFF){ // live: a pooled sine voice (see poolVoice), so the stream and the rain on the pond create no nodes
     dest.__pid=dest.__pid||++poolId;
@@ -2099,6 +2103,65 @@ function bubble(t0,pan,f,amp,dest){
   const v=tone(pan,dest,0);v.f(f,t0);v.f(f*(1.4+rand()*.5),t0+.03,true);
   v.g.gain.setValueAtTime(0,t0);v.g.gain.linearRampToValueAtTime(amp,t0+.004);v.g.gain.exponentialRampToValueAtTime(.0001,t0+.05);
   v.start(t0,t0+.06);
+}
+// the stream's two babbling noise bands: [center, Q, pan]
+const STREAM=[[1700,.9,.35],[3600,1.3,.6]];
+const mkStream=()=>STREAM.map(([f,Q,pan])=>{const g=gain(0),bp=filt('bandpass',f,Q);
+  chain(loop(M.white,pan,rand),bp,g,M.bus.water);return{g,bp,f};});
+// Live, the stream and the rain on the pond play pre-rendered loops: re-automating the stream's filters every tick
+// and running the bubble voices cost a third of the garden's audio thread (and the stream glitched on an Android
+// phone). Each loop is rendered once per page and sample rate with an OfflineAudioContext, from the same nodes and
+// envelopes as the export (which keeps synthesizing live, so episode soundtracks are unchanged), and plays from one
+// looping buffer source into a gain on the water bus, which follows the season (S.stream) and the rain.
+const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+const LOOPS={}; // name+sample rate -> Promise of the loop's AudioBuffer, kept across graph rebuilds
+// renders build(oc, T) and keeps len s of it, after 1 s of settling, as a buffer that loops seamlessly: the XF s
+// after the loop are crossfaded into its start (equal power: the two ends are uncorrelated noise)
+function preLoop(name,len,build){
+  const sr=AC.sampleRate,key=name+sr,white=M.white;
+  return LOOPS[key]||(LOOPS[key]=new Promise(res=>setTimeout(res,30)).then(()=>{ // off the Sound click's task
+    const PRE=1,XF=2,n=Math.round(len*sr),f=Math.round(XF*sr),p=Math.round(PRE*sr);
+    const oc=new OAC(2,p+n+f,sr);build(oc,PRE+len+XF,white);
+    return new Promise((res,rej)=>{oc.oncomplete=e=>res(e.renderedBuffer);const r=oc.startRendering();if(r&&r.then)r.then(res,rej);})
+      .then(b=>{const out=oc.createBuffer(2,n,sr);
+        for(let ch=0;ch<2;ch++){const x=b.getChannelData(ch).subarray(p),y=new Float32Array(n);y.set(x.subarray(0,n));
+          for(let i=0;i<f;i++){const a=Math.PI/2*i/f;y[i]=x[i]*Math.sin(a)+x[n+i]*Math.cos(a);}
+          out.getChannelData(ch).set(y);}
+        return out;});
+  }));
+}
+// a loop on the water bus: its gain (o.g) stays 0 until the buffer is ready (o.ready), then the tick fades it in
+function playLoop(name,len,build,fail){
+  const ctx=AC,o={g:gain(0),v:0,ready:false};o.g.connect(M.bus.water);
+  preLoop(name,len,build).then(buf=>{if(AC!==ctx)return; // the graph was rebuilt meanwhile
+    const s=ctx.createBufferSource();s.buffer=buf;s.loop=true;s.connect(o.g);s.start(ctx.currentTime,Math.random()*len);o.ready=true;},
+    e=>{delete LOOPS[name+ctx.sampleRate];if(AC===ctx)fail(e);});
+  return o;
+}
+// the offline twins of the live sounds, into oc's destination: a bubble (as bubble() draws it in the export)
+function oBubble(oc,t0,pan,f,amp){
+  const o=oc.createOscillator(),g=oc.createGain(),pn=oc.createStereoPanner();
+  g.gain.value=0;pn.pan.value=pan;o.connect(g).connect(pn).connect(oc.destination);
+  o.frequency.setValueAtTime(f,t0);o.frequency.linearRampToValueAtTime(f*(1.4+Math.random()*.5),t0+.03);
+  g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(amp,t0+.004);g.gain.exponentialRampToValueAtTime(.0001,t0+.05);
+  o.start(t0);o.stop(t0+.06);
+}
+// the stream at level 1: the noise bands re-aimed every 0.1 s and 16 bubbles a second, as the tick does it
+function streamBuild(oc,T,white){
+  const r=Math.random;
+  for(const[f,Q,pan]of STREAM){
+    const s=oc.createBufferSource();s.buffer=white;s.loop=true;s.start(0,r()*3.5);
+    const pn=oc.createStereoPanner(),bp=oc.createBiquadFilter(),g=oc.createGain();
+    pn.pan.value=pan;bp.type='bandpass';bp.frequency.value=f;bp.Q.value=Q;g.gain.value=0;
+    s.connect(pn).connect(bp).connect(g).connect(oc.destination);
+    for(let i=0;i<T*10;i++){const t=i/10;g.gain.setTargetAtTime(.045*(.55+.9*r()),t,.04+.08*r());bp.frequency.setTargetAtTime(f*(.85+.3*r()),t,.1);}
+  }
+  for(let i=0;i<T*10;i++){let k=1.6;while(k>0){if(r()<k)oBubble(oc,i/10+r()*.1,.2+r()*.5,500+r()*1100,.004+r()*.012);k-=1;}}
+}
+// rain on the pond at full rain: 24 plinks a second
+function plinkBuild(oc,T){
+  const r=Math.random;
+  for(let i=0;i<T*10;i++){let k=2.4;while(k>0){if(r()<k)oBubble(oc,i/10+r()*.1,r()*1.6-.8,1600+r()*1800,.003+r()*.006);k-=1;}}
 }
 const HANN8=Array.from({length:8},(_,i)=>Math.sin(Math.PI*i/7)**2);
 // tree frog (amagaeru): a burst of rapid pulses on a nasal tone
@@ -2210,9 +2273,10 @@ return {
   lifeBuses:['birds','frogs','insects'], // through the engine's softened, reverberant life bus
   audioInit:[
     [20,()=>{N=M.japan={};
-      // the stream: two bands of babbling noise to the right of the pond
-      N.stream=[[1700,.9,.35],[3600,1.3,.6]].map(([f,Q,pan])=>{const g=gain(0),bp=filt('bandpass',f,Q);
-        chain(loop(M.white,pan,rand),bp,g,M.bus.water);return{g,bp,f};});
+      // the stream: two bands of babbling noise to the right of the pond. Live, a pre-rendered loop (N.wl.stream; the
+      // rain's plinks, N.wl.plink, start on the first rain), falling back to synthesis if the render fails
+      if(OFF||!OAC)N.stream=mkStream();
+      else N.wl={stream:playLoop('stream',30,streamBuild,()=>{N.wl=null;N.stream=mkStream();})};
     }],
     [40,()=>{
       N.frogs=Array.from({length:6},(_,i)=>{const dist=.3+rand()*.7;return{pan:rand()*1.6-.8,f:1500+rand()*800,rate:14+rand()*9,
@@ -2233,6 +2297,15 @@ return {
   audioTick:[
     [20,({t,step})=>{
       const sl=S.stream??1;
+      if(N.wl){ // live loops: only their levels change, retargeted when they move
+        const lv=(o,v)=>{if(o.ready&&v!==o.v&&(Math.abs(v-o.v)>.005||!v)){o.g.gain.setTargetAtTime(v,t,.6);o.v=v;}};
+        lv(N.wl.stream,sl);
+        // rain on the pond (snow falls silently): the plinks' level instead of their number follows the rain
+        const pr=S.snow?0:cur.rain;
+        if(pr>0&&!N.wl.plink)N.wl.plink=playLoop('plink',20,plinkBuild,()=>{N.wl.plink={g:gain(0),v:0,ready:false};});
+        if(N.wl.plink)lv(N.wl.plink,Math.pow(pr,.75));
+        return;
+      }
       for(const v of N.stream){v.g.gain.setTargetAtTime(.045*(.55+.9*rand())*sl,t,.04+.08*rand());v.bp.frequency.setTargetAtTime(v.f*(.85+.3*rand()),t,.1);}
       let k=16*step;while(k>0){if(rand()<k)bubble(t+rand()*step,.2+rand()*.5,500+rand()*1100,(.004+rand()*.012)*sl,M.bus.water);k-=1;}
       // rain on the pond: soft plinks (snow falls silently)
