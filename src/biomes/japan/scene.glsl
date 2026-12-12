@@ -10,11 +10,12 @@ vec4 bridge(vec2 p){
   float lf=litF(u*lightSide>0.);
   bool hit=false;
   // the girder: the deck boards seen just from above, the vermilion face, a shadowed underside
-  if(pu<1.&&ry<0.&&ry>-th){c=ry>-2./H?vec3(.55,.42,.30):ry<-th+2./H?red*.45:red*mix(.78,.95,lf);hit=true;}
+  if(pu<1.&&ry<0.&&ry>-th){c=ry>-2./H?(WNT?vec3(.90,.92,.98):vec3(.55,.42,.30)):ry<-th+2./H?red*.45:red*mix(.78,.95,lf);hit=true;}
   // railing: posts, a top rail, a middle rail and a low rail along the deck
   if(!hit&&pu<1.&&ry>=0.&&ry<rh){
     bool post=abs(fract(u*6.+.5)-.5)/6.*BW<.0028*fsJ+.001;
     if(post||ry>rh-.006*fsJ||abs(ry-rh*.5)<.0018*fsJ+.0007||ry<.003*fsJ){c=red*mix(.88,1.06,lf);hit=true;}
+    if(WNT&&hit&&ry>rh-1.2/H) c=vec3(.90,.92,.98); // winter: snow along the top rail
   }
   // bronze caps (giboshi) on the posts next to the ends, and small lanterns on the two end posts
   float postd=abs(fract(u*6.+.5)-.5)/6.*BW;
@@ -33,7 +34,7 @@ float IR(float i){return (i<.5?.12:.14)*fsJ;}
 float IY(){return BY-.024*fsJ;}
 vec4 islet(vec2 p,float i){
   float s=(p.x-IX(i))/IR(i),as=abs(s);
-  if(as>=1.3||p.y<IY()-.001||p.y>BY+(AUT?.15:.1)*fsJ) return vec4(0.);
+  if(as>=1.3||p.y<IY()-.001||p.y>BY+(WNT?.22:AUT?.15:.1)*fsJ) return vec4(0.);
   float w=max(1.-s*s,0.),px=p.x*H;
   // the rock line: a lumpy dome of boulders, and loose stones out in the water past the ends
   float top=as<1.?IY()+fsJ*(.05*pow(w,.4)+.012*(n1(px/7.+i*31.)-.4)*pow(w,.2)):
@@ -50,6 +51,14 @@ vec4 islet(vec2 p,float i){
     if(AUT){
       c=mix(vec3(.30,.34,.16),vec3(.40,.43,.20),step(.5,hh));
       if(mound>.3&&n2(p*vec2(70.,90.)+i*5.)>.45) c=mix(vec3(.50,.13,.09),vec3(.68,.22,.11),step(.5,hh));
+    }
+    if(WNT){ // winter: snow over the moss; the mounds are camellias (tsubaki), dark glossy leaves and red flowers, snow on top
+      c=mix(vec3(.78,.82,.92),vec3(.93,.95,1.),step(.5,hh));
+      if(mound>.3&&n2(p*vec2(70.,90.)+i*5.)>.45){
+        c=mix(vec3(.07,.17,.11),vec3(.13,.26,.16),step(.5,hh));
+        if(hash21(floor(p*H*.5)+i*3.)<.16) c=vec3(.82,.10,.14);
+        if(p.y>gtop-1.5/H) c=vec3(.90,.92,.98);
+      }
     }
     if(SUM){ // summer: lush moss, and the azalea mounds are hydrangeas (ajisai), blue to violet
       c=mix(vec3(.14,.30,.14),vec3(.22,.40,.18),step(.5,hh));
@@ -68,16 +77,29 @@ vec4 islet(vec2 p,float i){
     c=lv<.35?vec3(.24,.24,.23):lv<.7?vec3(.36,.36,.33):vec3(.50,.49,.45);
     if(ch>.7) c=mix(c,vec3(.28,.36,.22),.45);                 // mossy stones
     if(d2-d1<.12) c*=.55;                                      // cracks
+    else if(WNT&&lv>.72) c=vec3(.84,.87,.95);                 // winter: snow on the stones' upper faces
     if(p.y<IY()+1.5/H) c*=.7;                                  // wet at the waterline
   }
   // a small pine on the right islet
   if(i>.5){
     vec2 t=p-vec2(IX(i)+.05*fsJ,gtop-.002);
-    float ph=.06*fsJ,tt=t.y/ph;
+    float ph=(WNT?.095:.06)*fsJ,tt=t.y/ph; // winter: taller, to carry its yukitsuri
     if(t.y>0.&&tt<1.){
       if(abs(t.x)<.002*fsJ+.0007&&tt<.4){c=vec3(.2,.14,.11);hit=true;}
-      float w=(.024-.013*tt)*fsJ*(fract(tt*3.)<.55?1.:.55);
-      if(tt>.25&&abs(t.x-.004*fsJ*tt)<w&&fract(tt*3.)<.7){c=mix(vec3(.10,.20,.14),vec3(.16,.29,.18),litF(t.x*lightSide>0.));hit=true;}
+      float w=(.024-.013*tt)*fsJ*(fract(tt*3.)<.55?1.:.55)*(WNT?1.25:1.);
+      if(tt>.25&&abs(t.x-.004*fsJ*tt)<w&&fract(tt*3.)<.7){c=mix(vec3(.10,.20,.14),vec3(.16,.29,.18),litF(t.x*lightSide>0.));hit=true;
+        if(WNT&&fract(tt*3.)>.42) c=mix(vec3(.72,.76,.86),vec3(.93,.95,1.),litF(t.x*lightSide>0.));} // snow on each tier
+    }
+    // winter: yukitsuri, a pole above the pine with ropes fanned out to its lower branches to bear the snow
+    if(WNT&&t.y>ph*.15&&t.y<ph*1.42&&abs(t.x)<.042*fsJ){
+      vec2 A=vec2(.002*fsJ,ph*1.4);
+      if(abs(t.x-A.x)<.55/H&&t.y>ph*.85){c=vec3(.30,.22,.14);hit=true;}            // the pole
+      if(length(t-A)<1./H){c=vec3(.30,.22,.14);hit=true;}                           // its knot of ropes
+      for(int k=0;k<6;k++){
+        vec2 pa=t-A,ba=vec2((float(k)/5.-.5)*.078*fsJ+.0015*fsJ,ph*.18)-A;
+        float u=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);
+        if(length(pa-ba*u)<.5/H){c=vec3(.56,.44,.26);hit=true;}                    // straw ropes, darker than the snow
+      }
     }
   }
   // autumn: a ginkgo on the left islet, a rounded golden crown on a slim trunk
@@ -107,7 +129,8 @@ vec4 toro(vec2 p){
   else if(l.y<.058&&abs(l.x)<.0075){hit=true;if(abs(l.x)<.004&&l.y>.045&&l.y<.055){c=vec3(.10,.09,.08);e=LAMP*lampOn(0.)*flick(0.)*1.2;}} // firebox, lit at night
   else if(l.y<.07&&abs(l.x)<.024-(l.y-.058)*1.6){hit=true;c=st*.85;}      // roof
   else if(length(l-vec2(0.,.074))<.004) hit=true;                        // jewel on top
-  if(hit&&hash21(floor(p*H))<.15) c*=vec3(.8,.95,.75);                   // moss
+  if(WNT&&hit&&(l.y>.061&&e.r==0.||l.y>.04&&l.y<.042)) c=vec3(.90,.92,.98);        // winter: snow on the roof, the jewel and the platform
+  else if(hit&&hash21(floor(p*H))<.15) c*=vec3(.8,.95,.75);              // moss
   return hit?vec4(c*L+e,1.):vec4(0.);
 }
 // canopy blobs of the left tree (x from its trunk, y from the top of the frame when scaled; z radius)
@@ -132,14 +155,14 @@ vec4 cherry(vec2 q,float bx,float dir,vec2 v){
   // underside, with dark crevices between clumps and a few gaps
   vec2 p=canopyP(q,bx,dir);
   float en=n2(q*vec2(28.,32.)+v*40.),bestK=-1.,lit=0.,bottom=1.;
-  if(p.y>.5) for(int i=0;i<9;i++){
+  if(p.y>.5&&!WNT) for(int i=0;i<9;i++){ // (winter: bare, no canopy)
     vec3 b=BL[i];b.xy+=v*float(i%3);
     vec2 d=p-b.xy;float r=b.z*canopyR()*(.85+.3*en);
     float k=1.-length(d)/r;
     if(k>bestK){bestK=k;lit=clamp(.5+.5*d.y/r+.3*lightSide*lightK*d.x*dir/r,0.,1.);}
     bottom=min(bottom,b.y-b.z);
   }
-  if(bestK>0.){
+  if(bestK>0.&&!WNT){
     // clumps: the nearest of jittered points on a grid (cellular), each lit from above
     vec2 cp=p/.075,ci=floor(cp),cc=vec2(0.);float d1=9.,d2=9.,ch=0.;
     for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
@@ -184,8 +207,33 @@ vec4 cherry(vec2 q,float bx,float dir,vec2 v){
       float side=dd.x*dir*lightSide; // bark: darker on the shadow side, with rough rings
       vec3 tc=mix(vec3(.13,.09,.09),vec3(.27,.19,.17),litF(side>0.));
       if(hash21(vec2(floor(q.y*H*.5),float(i)))<.25) tc*=.8;
+      if(WNT&&i>0&&h>.06&&h<.94){ // winter: snow along the upper side of the branches (not the trunk or the joints)
+        vec2 nb=normalize(vec2(-ba.y,ba.x));if(nb.y<0.) nb=-nb;
+        if(nb.y>.45&&dot(dd,nb)>w*.25) tc=vec3(.86,.88,.95); // only branches that lean: a vertical one holds none
+      }
       cK=-1.;
       return vec4(tc*L,1.);
+    }
+  }
+  // winter: the bare crown. Each upper branch forks into three, and each of those into two finer twigs, at hashed
+  // angles, tapering to a pixel; a little snow on the upper side of the thicker ones
+  if(WNT&&p.y>.26){
+    float px1=.6/(H*fsJ);
+    for(int i=1;i<7;i++){
+      vec2 a=SA[i].xy,d=SA[i].zw-a;float len=length(d);d/=len;
+      for(int j=0;j<3;j++){
+        float h=hash21(vec2(float(i),float(j))+v*7.),an=(float(j)-1.)*.55+(h-.5)*.4;
+        vec2 d1=vec2(d.x*cos(an)-d.y*sin(an),d.x*sin(an)+d.y*cos(an)),a1=SA[i].zw,b1=a1+d1*len*(.55+.25*h);
+        vec2 pa=p-a1,ba=b1-a1;float u=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);vec2 dd=pa-ba*u;
+        float w=max(mix(SW[i].y*.8,SW[i].y*.45,u),px1);
+        if(length(dd)<w){cK=-1.;return vec4((dd.y>w*.3&&w>px1*1.5?vec3(.86,.88,.95):vec3(.15,.11,.10))*L,1.);}
+        for(int k=0;k<2;k++){
+          float h2=hash21(vec2(float(i*3+j),float(k))+v*3.),an2=(float(k)-.5)*.9+(h2-.5)*.4;
+          vec2 d2=vec2(d1.x*cos(an2)-d1.y*sin(an2),d1.x*sin(an2)+d1.y*cos(an2)),a2=mix(a1,b1,.5+.45*float(k)),b2=a2+d2*len*(.35+.25*h2);
+          pa=p-a2;ba=b2-a2;u=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);
+          if(length(pa-ba*u)<px1){cK=-1.;return vec4(vec3(.17,.12,.11)*L,1.);}
+        }
+      }
     }
   }
   return vec4(0.);
@@ -223,6 +271,7 @@ vec3 biomeScene(vec2 q){
     hazeC=mix(skyH*1.02+.05,vec3(.90,.89,.88)*L,.6);
   }
   if(SUM) hazeC=mix(skyH*1.04+.04,vec3(.86,.90,.96)*L,.5); // summer: a cool, pale morning mist
+  if(WNT) hazeC=mix(skyH*1.02+.05,vec3(.88,.90,.95)*L,.55); // winter: a grey-blue mist
   BX=aspect*.5; BW=.27*fsJ; BA=.085*fsJ; BY=hy-(.08+.04*fsJ);
   RX=aspect*.24; RY=shoreJ(RX)+.045;
   SEGW=aspect/ceil(aspect/.42); YTOP=.2;
@@ -241,7 +290,7 @@ vec3 biomeScene(vec2 q){
     for(int i=0;i<2;i++){
       vec2 lp=i==0?sunP:moonP;lp.x-=uPan;
       float k=max(canopyK(lp,aspect*.06-off,1.,vec2(0.)),canopyK(lp,aspect*.95+off,-1.,vec2(.03,-.04)));
-      float vis=1.-smoothstep(-.12,.12,k);
+      float vis=WNT?1.:1.-smoothstep(-.12,.12,k); // bare winter trees hide nothing
       if(i==0) sunUp=mix(-.3,su,vis); else moonUp=mix(-.3,mu,vis);
     }
     vec3 r=world(rq,true);
@@ -257,7 +306,8 @@ vec3 biomeScene(vec2 q){
     if(AUT) wb=mix(mix(vec3(.02,.05,.07),vec3(.11,.26,.26),dayAmt),vec3(.40,.27,.16),twi*.4); // autumn: amber at sunset
     col=waterShade(r,wb,q);
     sunUp=su;moonUp=mu;
-    if(uRain>0.) col=waterRain(col,q);
+    if(WNT) col=waterIce(col,r,q,(hy-shore)-(.09+.1*fbm1(q.x*3.3+7.))); // winter: ice out from the near bank
+    if(uRain>0.&&!WNT) col=waterRain(col,q);
     if(wDepth<.004) col=mix(col,col+.05,.6);
     // the lit lanterns: mirrored halos of the stone lantern and the bridge lanterns; the paper lanterns hang in front
     // of the water, so their light shows as warm shimmer on the water nearest the bank
@@ -276,7 +326,8 @@ vec3 biomeScene(vec2 q){
     // petals floating on the pond, drifting with the wind; foreshortened by the perspective
     vec2 P=vec2(q.x*wZf*1.2+dcyc(.02,289.),wZf*.9);
     vec2 ci=mod(floor(P),289.);
-    if(SUM){ // summer: lotus pads in a few patches, anchored, with pink flowers held above them. Rows are spaced in
+    if(WNT){} // winter: nothing floats on the open water
+    else if(SUM){ // summer: lotus pads in a few patches, anchored, with pink flowers held above them. Rows are spaced in
       // log depth, so a row's height on screen scales like a pad's size; each pad is drawn as a screen-space ellipse
       // around its projected center, so it stays round and level at any depth
       float lz=log(wZf)*1.9,cz=floor(lz),zr=exp((cz+.5)/1.9);
@@ -349,21 +400,38 @@ vec3 biomeScene(vec2 q){
         float lh=hash21(floor(q*H)+7.3),lk=hash21(floor(q*H)+2.9);
         if(lh>.93-.05*smoothstep(shore-.025,shore,q.y)) gc=lk<.45?vec3(.70,.16,.10):lk<.75?vec3(.84,.40,.13):vec3(.88,.70,.22);
       }
+      if(WNT){ // winter: snow, with a trodden path along the bank
+        float sn=hash21(floor(q*H)+.7);
+        gc=q.y<.058&&q.y>.022?mix(vec3(.64,.67,.76),vec3(.73,.75,.84),step(.5,sn)):mix(vec3(.82,.86,.95),vec3(.95,.96,1.),step(.45,sn));
+      }
       if(SUM) gc=hash21(floor(q*H)+7.3)>.985&&!(q.y<.058&&q.y>.022)?vec3(.92,.90,.70):g0*vec3(.85,1.,.85); // a few clover flowers
       col=gc*L*.95;
+    }
+  }
+  // winter: a camellia (tsubaki) on the bank, the season's one color: dark glossy leaves, red flowers, a cap of snow
+  if(WNT){
+    vec2 e=(q-vec2(aspect*.68,shore-.004))/(vec2(.1,.075)*fsJ);
+    float rr=length(e)+.25*(n2(q*vec2(120.,140.))-.5);
+    if(e.y>0.&&rr<1.){
+      float hh=hash21(floor(q*H*.5)+3.);
+      vec3 cc=mix(vec3(.05,.13,.08),vec3(.11,.24,.14),step(.55,hh+.3*e.y));
+      if(hash21(floor(q*H*.5)+9.)<.11) cc=hash21(floor(q*H)+1.)<.25?vec3(1.,.74,.40):vec3(.80,.08,.12);
+      if(rr>.74&&e.y>.42) cc=vec3(.90,.92,.98);
+      col=cc*L;
     }
   }
   // string of paper lanterns on posts along the path
   float seg=SEGW,ytop=YTOP;
   vec3 pl=paperLantern(q.x);
   float pon=lampOn(5.+pl.z)*flick(5.+pl.z);
-  if(q.y<shore&&pon>0.) col+=LAMP*pon*exp(-pow((q.x-pl.x)/.05,2.))*exp(-pow((q.y-.04)/.035,2.))*.3; // light on the path
+  if(q.y<shore&&pon>0.) col+=LAMP*pon*exp(-pow((q.x-pl.x)/.05,2.))*exp(-pow((q.y-.04)/.035,2.))*(WNT?.55:.3); // light on the path (brighter on snow)
   if(q.y<ytop+.01&&q.y>.05){
     float k=floor(q.x/seg),tt=fract(q.x/seg);
     // posts
     float pdx=min(tt,1.-tt)*seg;
     if(pdx<.0035&&q.y<ytop) col=vec3(.22,.15,.11)*L;
     if(pdx<.005&&q.y>=ytop&&q.y<ytop+.006) col=vec3(.15,.10,.08)*L;
+    if(WNT&&pdx<.005&&q.y>=ytop+.003&&q.y<ytop+.009) col=vec3(.90,.92,.98)*L; // snow caps on the posts
     // rope, sagging between posts
     float yr=ytop-.004-.025*4.*tt*(1.-tt);
     if(abs(q.y-yr)<.6/H) col=vec3(.12,.10,.10)*L;
@@ -391,14 +459,19 @@ vec3 biomeScene(vec2 q){
   ct=cherry(q,aspect*.95+off,-1.,vec2(.03,-.04));col=mix(col,ct.rgb,ct.a);
   canA=max(canA,ct.a);
   if(rimK>0.&&ct.a>0.&&cK<.35&&cherry(q+rimD(vec2(q.x+uPan,q.y)),aspect*.95+off,-1.,vec2(.03,-.04)).a==0.) col=rimLit(col,1.5);
-  if(uRain>0.) col=showers(q,col);
+  if(WNT){ // winter, heavy snow: the midground softens too, and a second, offset pass of flakes thickens the fall
+    float fog=smoothstep(.4,.75,uRain);
+    if(fog>0.&&q.y>shore+.02) col=mix(col,mix(vec3(.10,.11,.15),vec3(.80,.83,.90),dayAmt),fog*.22);
+  }
+  if(uRain>0.) col=WNT?snowFall(q,col):showers(q,col);
+  if(WNT&&uRain>.4) col=snowFall(q*1.13+vec2(.31,.17),col);
   // falling petals everywhere; gusts (hanafubuki) send clouds of them across; fewer in rain
   float gst=smoothstep(.6,1.3,uWind);
   float cloud=smoothstep(.45,.8,n2(vec2((q.x+uPan)*1.3-dcyc(.12,289.),q.y*1.8+cyc(.03,289.))));
   float pd=((.004+.008*gst)+gst*gst*.3*cloud)*(1.-.7*uRain);
   if(AUT) pd=((.004+.008*gst)+gst*gst*.1*cloud)*(1.-.7*uRain)*.7; // leaves: fewer than the petals, larger, and a gust
                                                                       // sends a flurry, not a blizzard
-  if(SUM) pd=0.; // summer: no petals
+  if(SUM||WNT) pd=0.; // summer and winter: no petals
   // at night the petals catch the light, so they read as pale flecks: faint moonlight everywhere, warm lantern light
   // near the string (strongest around its height and the nearest lantern) and the pond's lanterns
   vec3 plit=vec3(.5,.52,.64)*night*(1.-.5*uCov)*(.6+.4*smoothstep(0.,.15,moonUp))

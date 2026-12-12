@@ -133,7 +133,7 @@ const AUDIO_TICK=[
     x.calm=(1-cur.rain)*(1-cur.dark*.8); // how much wildlife sings: less in rain and under dark skies
     x.day=sstep(.25,.3,tod)*(1-sstep(.74,.79,tod));}],
   [10,({t,w,wf,sw,storm,gs})=>{
-    for(const v of M.wind){v.g.gain.setTargetAtTime((.04+.14*w*w)*wf*sw,t,.7);
+    for(const v of M.wind){v.g.gain.setTargetAtTime((.04+.14*w*w)*wf*sw*(S.windLevel??1),t,.7);
       v.bp.frequency.setTargetAtTime((200+380*w+rand()*40)*S.windPitch*(1+storm*.25*gs),t,.9);}}],
   [12,({t,storm,gs})=>{for(const v of M.gust){v.g.gain.setTargetAtTime(storm*(.008+.024*gs),t,.3);v.bp.frequency.setTargetAtTime(1300+1200*gs,t,.5);}}],
   [15,({t})=>{for(const g of M.rain)g.gain.setTargetAtTime(S.snow?0:.3*Math.pow(cur.rain,1.3)*(S.rainLevel??1),t,.8);}],

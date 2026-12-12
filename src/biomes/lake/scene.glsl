@@ -20,15 +20,7 @@ vec3 biomeScene(vec2 q){
     wb=mix(wb,vec3(.35,.2,.22),twi*.4);
     col=waterShade(r,wb,q);
     // winter: ice sheet from the near shore outwards
-    if(WIN){
-      float iceEdge=(hy-shore)-(.04+.06*fbm1(q.x*3.3+7.));
-      float ice=smoothstep(iceEdge-.004,iceEdge+.004,depth);
-      vec3 ic=mix(vec3(.58,.68,.8),vec3(.78,.85,.93),step(.5,n2(vec2(q.x*9.,zf*3.))));
-      if(fbm2(vec2(q.x*14.,zf*2.))>.64) ic=vec3(.88,.92,.98);
-      if(abs(n2(vec2(q.x*26.,zf*5.))-.5)<.025) ic*=.78;
-      ic=mix(ic,r,.15)*L;
-      col=mix(col,ic,ice);
-    }
+    if(WIN) col=waterIce(col,r,q,(hy-shore)-(.04+.06*fbm1(q.x*3.3+7.)));
     if(uRain>0.&&!WIN) col=waterRain(col,q);
     // shore line foam
     if(depth<.004) col=mix(col,col+.06,.6);

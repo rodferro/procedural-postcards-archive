@@ -1,3 +1,25 @@
+// winter: a snow-laden conifer, d from the middle of its base, h its height, w its half width at the base. Returns 0
+// none, 1 dark needles, 2 snow lying on the upper side of a tier
+float conifer(vec2 d,float h,float w){
+  float t=d.y/h;
+  if(t<0.||t>1.) return 0.;
+  float ft=fract(t*3.+.2),wd=w*(1.-t)*(.6+.4*(1.-ft));
+  if(abs(d.x)>wd) return 0.;
+  return ft>.78?2.:1.;
+}
+// winter woods: rows of conifers in clumps (mask), dark masses with white tops; the snow color elsewhere
+vec3 snowWood(vec2 q,float lf,vec3 snow,float mask){
+  if(mask<.5) return snow;
+  vec2 cs=vec2(.02,.026),cp=q/cs,ci=floor(cp);
+  cp.x+=.5*mod(ci.y,2.);ci.x=floor(cp.x); // staggered rows
+  for(int r=0;r<2;r++){
+    vec2 c=vec2(floor(cp.x-.5*mod(ci.y-float(r),2.)+.5*mod(ci.y,2.)),ci.y-float(r));float hh=hash21(mod(c,289.)+3.);
+    vec2 cq=vec2(cp.x-.5*mod(ci.y,2.)+.5*mod(c.y,2.),cp.y);
+    float k=conifer((cq-c-vec2(.5+(hh-.5)*.3,0.))*cs,cs.y*(1.4+.5*hh),cs.x*.6);
+    if(k>0.) return k>1.5?snow:mix(vec3(.05,.10,.08),vec3(.10,.17,.12),lf);
+  }
+  return mix(vec3(.10,.14,.13),vec3(.18,.22,.20),lf); // the shadowed floor between the trunks
+}
 vec3 world(vec2 q,bool refl){
   q.x+=uPan; // world coordinates
   vec3 c;
@@ -18,12 +40,20 @@ vec3 world(vec2 q,bool refl){
       float lf=litF(hillJ(q.x+lightSide*.03)<q.y+.006);
       hill*=mix(.72,1.3,lf)*mix(.7,1.,smoothstep(hy,hy+.03,q.y));
     }
+    if(WNT){ // winter: snow-covered hills, lit by slope, with clumps of snow-laden conifers
+      float lf=litF(hillJ(q.x+lightSide*.03)<q.y+.006);
+      hill=snowWood(q,lf,mix(vec3(.66,.71,.82),vec3(.88,.91,.98),lf),step(.52,n2(q*vec2(3.5,6.)+vec2(5.,1.))));
+    }
     c=mix(hill*L,skyH,SUM?.2+uDark*.3:.3+uDark*.3);
   }else if(q.y<ch){
     float lf=litF(cone(q.x+lightSide*.03)<q.y+.015);
     vec3 rock=mix(vec3(.34,.37,.52),vec3(.47,.50,.65),lf);
     float sl=hy+.19+.04*(fbm1(q.x*11.)-.5)-.06*pow(n1(q.x*34.+3.),3.); // ragged snowline, with streaks down the gullies
     if(AUT) sl+=.035; // only the first snow on the summit
+    if(WNT){ // winter: snow all the way down, to a belt of snow-laden forest at the foot
+      sl=-9.;
+      if(q.y<hy+.06+.025*fbm1(q.x*6.+2.)) rock=snowWood(q,lf,mix(vec3(.72,.76,.88),vec3(.96,.96,1.),lf),1.);
+    }
     if(SUM){ // no snow; forest climbing the lower slopes
       sl=9.;
       if(q.y<hy+.085+.03*fbm1(q.x*7.+5.)) rock=mix(vec3(.18,.29,.20),vec3(.26,.38,.25),lf);
@@ -40,13 +70,21 @@ vec3 world(vec2 q,bool refl){
     if(pm>0.){
       vec3 pc=pm<1.5?vec3(.13,.11,.14):pm<2.5?vec3(.50,.20,.16)*mix(.7,1.,litF(pp.x*lightSide>0.)):pm<3.5?vec3(.80,.74,.62):
         pm<4.5?vec3(.42,.40,.38):pm<5.5?vec3(.27,.21,.13):pm<6.5?vec3(.12,.08,.07):vec3(.06,.05,.06);
+      if(WNT&&pm<1.5) pc=mix(vec3(.70,.74,.84),vec3(.92,.94,1.),litF(pp.x*lightSide>0.)); // snow on the roofs
       c=mix(pc*L,skyH,.26+uDark*.3);
       if(pm>5.5&&pm<6.5) c+=LAMP*lampOn(4.5)*flick(4.5)*.9;             // the window lights with the torii lanterns
       if(rimK>0.&&!refl&&pagoda(pp+rimD(q))==0.) c=rimLit(c,1.4);           // lit edge
     }
   }
   // trees along the far bank, green and pink
-  if(q.y<hy+.07&&q.y>hy-.003) for(int o=-1;o<=1;o++){
+  // winter: a dense row of snow-laden conifers instead
+  if(WNT&&q.y<hy+.045&&q.y>hy-.003) for(int o=-1;o<=1;o++){
+    float w=.014,ci=floor(q.x/w)+float(o);
+    if(n1(ci*.17+8.)<.18) continue;
+    float hh=hash21(vec2(ci,5.)),k=conifer(q-vec2((ci+.5+(hh-.5)*.4)*w,hy-.002),.022+.02*hh,.010+.004*hh);
+    if(k>0.){c=mix((k>1.5?mix(vec3(.72,.76,.86),vec3(.92,.94,1.),litF((q.x-(ci+.5)*w)*lightSide>0.)):vec3(.06,.12,.09))*L,skyH,.1+uDark*.3);break;}
+  }
+  if(!WNT&&q.y<hy+.07&&q.y>hy-.003) for(int o=-1;o<=1;o++){
     float w=.024,ci=floor(q.x/w)+float(o);
     if(n1(ci*.17+8.)<.3) continue;
     float rr=(.009+.012*hash21(vec2(ci,5.)))*(.6+.4*smoothstep(.3,.7,n1(ci*.21+3.)));
@@ -68,7 +106,7 @@ vec3 world(vec2 q,bool refl){
   float tx=span*(aspect<1.?.78:.64);
   float tk=torii(q-vec2(tx,hy-.002),.95);
   if(tk>0.){
-    c=mix((tk>1.5?vec3(.09,.08,.08):vec3(.80,.23,.13))*L,skyH,.12);
+    c=mix((tk>1.5?(WNT?vec3(.90,.92,.98):vec3(.09,.08,.08)):vec3(.80,.23,.13))*L,skyH,.12); // winter: snow on the top beam
     if(rimK>0.&&!refl&&torii(q+rimD(q)-vec2(tx,hy-.002),.95)==0.) c=rimLit(c,.85);
   }
   for(int i=0;i<2;i++){
@@ -76,7 +114,7 @@ vec3 world(vec2 q,bool refl){
     if(abs(lp.x)<.0016&&lp.y>0.&&lp.y<.016) c=mix(vec3(.45,.44,.42)*L,skyH,.2);
     float on=lampOn(3.+float(i))*flick(3.+float(i));
     if(abs(lp.x)<.0032&&lp.y>=.016&&lp.y<.024){c=mix(vec3(.50,.49,.46)*L,skyH,.2);if(abs(lp.x)<.0018) c+=LAMP*on*.9;}
-    if(abs(lp.x)<.0055-(lp.y-.024)*.4&&lp.y>=.024&&lp.y<.029) c=mix(vec3(.38,.37,.36)*L,skyH,.2);
+    if(abs(lp.x)<.0055-(lp.y-.024)*.4&&lp.y>=.024&&lp.y<.029) c=mix((WNT?vec3(.88,.90,.96):vec3(.38,.37,.36))*L,skyH,.2);
     if(on>0.) c+=LAMP*on*glow(lp,vec2(0.,.02),140.)*.45;
   }
   // pastel haze over the far bank, thicker at dawn
@@ -91,5 +129,7 @@ vec3 world(vec2 q,bool refl){
     float wn=.6*n2(vec2(q.x*(3.5+fk*2.)+dcyc(.012+fk*.008,289.)+fk*5.,q.y*24.))+.4*n2(vec2(q.x*9.+dcyc(.03,289.),q.y*50.+fk));
     c=mix(c,hazeC*1.04,dawnH*band*smoothstep(.3,.7,wn)*(.85-fk*.25));
   }
+  // winter, heavy snow: the distance fades toward white
+  if(WNT) c=mix(c,mix(vec3(.10,.11,.15),vec3(.80,.83,.90),dayAmt)*(1.-uDark*.3),smoothstep(.4,.75,uRain)*.6);
   return c;
 }

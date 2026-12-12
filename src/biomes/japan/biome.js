@@ -1,4 +1,4 @@
-// ---------- biome: Japanese garden (spring, summer, autumn) ----------
+// ---------- biome: Japanese garden (spring, summer, autumn, winter) ----------
 // Everything Japan-specific lives inside this function; the engine only sees the descriptor it returns.
 BIOMES.japan=(()=>{
 // engine traits as in the lake (see src/biomes/lake/biome.js); wx: gentler showers, and heavy rain without lightning
@@ -25,7 +25,14 @@ const seasons={
   autumn:{id:1,menu:'Autumn',label:'Maple pond',names:{rain:'Showers',storm:'Heavy rain',flurries:'Drizzle'},
     snow:false,lightning:false,windPitch:1.05,windBoost:0,rainLevel:.5,
     wx:{rain:{cov:.9,rain:.42,dark:.26},storm:{cov:1,rain:.8,dark:.44},flurries:{cov:.7,rain:.18,dark:.1}},
-    frogs:false,warbler:false,autumnLife:true}};
+    frogs:false,warbler:false,autumnLife:true},
+  // winter: snow instead of rain, and heavier snow (never a blizzard: rain stays under the engine's storm threshold)
+  // in place of a storm; windLevel: a hushed wind. The garden's own: stream (a half-frozen stream's level), birds
+  // (fewer), bellTail (the temple bell rings longer), winterLife (crows by day, the soft hiss of falling snow)
+  winter:{id:3,menu:'Winter',label:'Snow garden',names:{rain:'Snow',storm:'Heavy snow',flurries:'Flurries'},
+    snow:true,lightning:false,windPitch:1.1,windBoost:.2,windLevel:.6,
+    wx:{rain:{cov:.85,rain:.45,dark:.22},storm:{cov:1,rain:.7,dark:.36},flurries:{cov:.7,rain:.2,dark:.1}},
+    frogs:false,warbler:false,stream:.45,birds:.5,bellTail:1.6,winterLife:true}};
 
 // ---- audio. rand is the garden's own random stream (it shadows the engine's): pass it to loop() and burst().
 // Its nodes live in N (also M.japan), rebuilt with the rest of the graph.
@@ -132,6 +139,21 @@ function furin(t0,amp){
   for(const v of N.furin){const a=amp*v.a;
     v.g.gain.cancelScheduledValues(t0);v.g.gain.setTargetAtTime(a,t0,.0015);v.g.gain.setTargetAtTime(0,t0+.008,v.dec/4);}
 }
+// crow (hashibuto-garasu): a hoarse "kaa", two to four times, a sawtooth falling in pitch through nasal formants,
+// roughened by a fast tremolo
+function crow(t0,pan,amp){
+  const p=AC.createStereoPanner();p.pan.value=pan;const out=gain(1);out.connect(p).connect(M.bus.birds);
+  const f1=filt('bandpass',1100,3),f2=filt('bandpass',2300,4),lp=filt('lowpass',3800);f1.connect(lp);f2.connect(lp);lp.connect(out);
+  const g=AC.createGain(),am=gain(1);g.gain.value=0;g.connect(am);am.connect(f1);am.connect(f2); // envelope, then tremolo
+  const o=AC.createOscillator();o.type='sawtooth';o.connect(g);
+  const rough=AC.createOscillator(),rg=gain(.35);rough.frequency.value=38+rand()*10;rough.connect(rg).connect(am.gain);
+  const n=2+Math.floor(rand()*3),f=520+rand()*120;let t=t0;
+  for(let i=0;i<n;i++){const d=.26+rand()*.1;
+    o.frequency.setValueAtTime(f*1.08,t);o.frequency.linearRampToValueAtTime(f*.86,t+d);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+.03);g.gain.setValueAtTime(amp*.8,t+d*.6);g.gain.linearRampToValueAtTime(0,t+d);
+    t+=d+.18+rand()*.15;}
+  o.start(t0);rough.start(t0);o.stop(t+.05);rough.stop(t+.05);
+}
 // suzumushi (bell cricket), autumn nights: a clear "riiin" near 4.5 kHz, a fast train of pulses under a swell that
 // fades, with a slight pitch drop; each singer repeats it in bouts
 function suzu(c,t0){
@@ -160,11 +182,11 @@ function deer(t0,pan,amp){
 // dull thud of the wooden striker
 const BELL=[[.5,.45,16,0],[1,1,12,.55],[1.19,.4,8,.35],[1.51,.28,6,0],[2,.38,5,.8],[2.52,.22,4,0],[2.74,.18,3.5,.3],[3.33,.1,2.4,0],[4.17,.07,1.8,0]];
 function bell(t0){
-  const f0=124,end=t0+17;
+  const f0=124,bt=S.bellTail??1,end=t0+17*bt;
   for(const[r,a,dec,beat]of BELL){
     for(const db of beat?[-beat/2,beat/2]:[0]){
       const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f0*r+db;
-      g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.06*a/(beat?2:1),t0+.01);g.gain.setTargetAtTime(0,t0+.01,dec/4);
+      g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.06*a/(beat?2:1),t0+.01);g.gain.setTargetAtTime(0,t0+.01,dec*bt/4);
       o.connect(g).connect(N.bellIn);o.start(t0);o.stop(end);
     }
   }
@@ -204,14 +226,15 @@ return {
     }]],
   audioTick:[
     [20,({t,step})=>{
-      for(const v of N.stream){v.g.gain.setTargetAtTime(.045*(.55+.9*rand()),t,.04+.08*rand());v.bp.frequency.setTargetAtTime(v.f*(.85+.3*rand()),t,.1);}
-      let k=16*step;while(k>0){if(rand()<k)bubble(t+rand()*step,.2+rand()*.5,500+rand()*1100,.004+rand()*.012,M.bus.water);k-=1;}
-      // rain on the pond: soft plinks
-      k=cur.rain*24*step;while(k>0){if(rand()<k)bubble(t+rand()*step,rand()*1.6-.8,1600+rand()*1800,.003+rand()*.006,M.bus.water);k-=1;}
+      const sl=S.stream??1;
+      for(const v of N.stream){v.g.gain.setTargetAtTime(.045*(.55+.9*rand())*sl,t,.04+.08*rand());v.bp.frequency.setTargetAtTime(v.f*(.85+.3*rand()),t,.1);}
+      let k=16*step;while(k>0){if(rand()<k)bubble(t+rand()*step,.2+rand()*.5,500+rand()*1100,(.004+rand()*.012)*sl,M.bus.water);k-=1;}
+      // rain on the pond: soft plinks (snow falls silently)
+      k=(S.snow?0:cur.rain)*24*step;while(k>0){if(rand()<k)bubble(t+rand()*step,rand()*1.6-.8,1600+rand()*1800,.003+rand()*.006,M.bus.water);k-=1;}
     }],
     [30,({t,step,calm,day})=>{
       const dawn=Math.exp(-(((tod-.28)/.05)**2));
-      const r=(dawn*.75+day*.18)*calm;
+      const r=(dawn*.75+day*.18)*calm*(S.birds??1);
       if(rand()<r*step){const s=rand(),pan=rand()*1.6-.8,a=.35+rand()*.65;
         if(s<.45&&S.warbler)uguisu(t+rand()*.1,pan,.05*a);else if(s<.75)mejiro(t+rand()*.1,pan,.025*a);else hiyodori(t+rand()*.1,pan,.03*a);}
     }],
@@ -278,6 +301,22 @@ return {
         if(c.next<t)c.next=t+rand()*3;
         if(c.next<t+.25){if(c.th<dim*.999)c.next+=higurashi(c,c.next)+4+rand()*8;else c.next+=1+rand()*2;}
       }
+    }],
+    // winter (S.winterLife), built on first use
+    [47,({t,step,day,calm})=>{
+      if(!S.winterLife){if(N.snowBed)for(const g of N.snowBed)g.gain.setTargetAtTime(0,t,.5);return;}
+      if(!N.snowBed){
+        // the soft hiss of falling snow: a faint, very high, wide band of noise (fixed loop offsets)
+        N.snowBed=[[-.6,1.7],[.6,3.3]].map(([pan,off])=>{const s=AC.createBufferSource();s.buffer=M.white;s.loop=true;s.start(0,off);
+          const p=AC.createStereoPanner();p.pan.value=pan;const g=gain(0);
+          chain(s,p,filt('highpass',4500),filt('lowpass',9000),g,M.bus.rain);return g;});
+        N.crowNext=0;
+      }
+      for(const g of N.snowBed)g.gain.setTargetAtTime(.012*Math.pow(cur.rain,1.2),t,1);
+      // crows by day, now and then, sometimes answered from far off; quiet in heavy snow
+      if(t>N.crowNext){N.crowNext=t+15+rand()*35;
+        if(rand()<day*(1-cur.rain*.7)){const pan=rand()*1.4-.7;crow(t+.05,pan,.05*(.6+.4*rand()));
+          if(rand()<.5)crow(t+2+rand()*3,-pan*.8,.02);}}
     }],
     [58,({t,step,w})=>{
       // the fūrin rings in the breeze: struck more often as the wind rises, a few quick strikes as the clapper swings

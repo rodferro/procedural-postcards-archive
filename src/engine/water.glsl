@@ -41,3 +41,13 @@ vec3 waterRain(vec3 col,vec2 q){
   }
   return col;
 }
+// an ice sheet from the near bank outwards, ending edge below the waterline: pale blue-white plates with cracks and a
+// faint reflection r (the lake's and the garden's winters)
+vec3 waterIce(vec3 col,vec3 r,vec2 q,float edge){
+  float ice=smoothstep(edge-.004,edge+.004,wDepth);
+  vec3 ic=mix(vec3(.58,.68,.8),vec3(.78,.85,.93),step(.5,n2(vec2(q.x*9.,wZf*3.))));
+  if(fbm2(vec2(q.x*14.,wZf*2.))>.64) ic=vec3(.88,.92,.98);
+  if(abs(n2(vec2(q.x*26.,wZf*5.))-.5)<.025) ic*=.78;
+  ic=mix(ic,r,.15)*L;
+  return mix(col,ic,ice);
+}
