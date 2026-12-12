@@ -2,9 +2,20 @@
 
 An ambient, endlessly changing pixel-art landscape — an animated postcard from a place that doesn't exist. No gameplay, no image assets: each scene is drawn by one WebGL2 fragment shader and scored by synthesized Web Audio. A small engine (`src/engine/`: sky, weather, light, audio, video export) runs biomes (`src/biomes/`), places with their own seasons; the first is a mountain lake. `python3 tools/build.py` inlines everything into one self-contained page, `dist/index.html`.
 
+**[Run it in your browser →](https://rodferro.github.io/procedural-postcards-archive/)** (click **Sound** for the audio)
+
+| | |
+|---|---|
+| ![Mountain lake in summer](docs/screenshots/lake-summer.png) | ![Mountain lake in winter, the cabin at dusk](docs/screenshots/lake-winter.png) |
+| Mountain lake, summer | Mountain lake, winter |
+| ![Japanese garden in spring](docs/screenshots/japan-spring.png) | ![Japanese garden in autumn](docs/screenshots/japan-autumn.png) |
+| Japanese garden, spring (sakura) | Japanese garden, autumn (momiji) |
+
+Episodes made with it are on YouTube at [@seedscapes](https://www.youtube.com/@seedscapes), one for each season. This repository is the finished WebGL version, kept as an archive; Episode #4 (Momiji) was its last.
+
 ## Run
 
-Open `dist/index.html` in a browser (or `python3 -m http.server` and visit localhost:8000). Add `#seed1234` to the URL to pick a scene, and a season after it (`#seed1234-winter`). Other biomes add their name (`#seed1234-japan`, in general `#seed1234-<biome>-<season>`), or pick one from the Biome menu. Seeds repeat every 997: `#seed190`, `#seed1187` and `#seed2184` show the same world (New postcard picks from 1000–9999, so each world has about nine seeds), though a video export's lightning schedule and sound details still follow the full seed. The page is self-contained and works offline.
+Use the [live page](https://rodferro.github.io/procedural-postcards-archive/), or open `dist/index.html` in a browser (or `python3 -m http.server` and visit localhost:8000). Add `#seed1234` to the URL to pick a scene, and a season after it (`#seed1234-winter`). Other biomes add their name (`#seed1234-japan`, in general `#seed1234-<biome>-<season>`), or pick one from the Biome menu. Seeds repeat every 997: `#seed190`, `#seed1187` and `#seed2184` show the same world (New postcard picks from 1000–9999, so each world has about nine seeds), though a video export's lightning schedule and sound details still follow the full seed. The page is self-contained and works offline.
 
 ## What's in it
 
