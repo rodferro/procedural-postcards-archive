@@ -1,4 +1,4 @@
-// Japanese garden biome. Seasons: uSeason 0 spring.
+// Japanese garden biome. Seasons: uSeason 0 spring, 1 autumn (momiji).
 // Layout: far, a snow-capped volcanic cone, hills with a pagoda (left) and a torii on the far bank (right), all in
 // world() and reflected; middle, the pond with the red arched bridge and a stone lantern on a rock, which reflect
 // about their own waterlines; near, the bank with a gravel path, a string of paper lanterns and two framing cherry
@@ -11,6 +11,7 @@ float RX, RY;       // stone lantern: x and the waterline of its rock
 float SEGW, YTOP;   // paper lantern string: span between posts, height of the post tops
 float yoz;          // yozakura: how much the lit lanterns warm the blossoms at night
 float cK;           // set by cherry(): how far inside the canopy outline the last hit was (-1 for trunk and branches)
+bool AUT;           // autumn: maples for the cherries, falling leaves, valley mist, a large full moon
 
 // ---- lanterns: lit one by one from just before sunset, in the order of their numbers i, and put out one by one
 // after dawn. Numbers: 0 the stone lantern, 1-2 the bridge's end-post lanterns, 3-4 those by the torii, 5 on the
@@ -84,12 +85,56 @@ float torii(vec2 p,float s){
 }
 
 void biomeSetup(){
+  AUT=uSeason>.5;
   hy=aspect<1.?.50:.44;
   fsJ=clamp(aspect/1.6,.5,1.);
 }
-// spring: a pastel lavender-pink horizon and softer, slightly warm light
+// spring: a pastel lavender-pink horizon and softer, slightly warm light. Autumn: a clear deep blue over an amber
+// horizon, and light that turns golden through the afternoon and richer at sunset
 void biomeLight(){
+  if(AUT){
+    float aft=smoothstep(.5,.68,uTod)*(1.-smoothstep(.76,.79,uTod));
+    skyH=mix(skyH,vec3(.98,.82,.60)*(.25+.75*dayAmt),.2*dayAmt+.18*twi);
+    skyZ=mix(skyZ,skyZ*vec3(.92,.98,1.05),.6*dayAmt);
+    L*=vec3(1.04,.99,.92);
+    skyH=mix(skyH,vec3(1.,.78,.52)*(.3+.7*dayAmt),aft*dayAmt*.25*(1.-.8*uCov));
+    L=mix(L,L*vec3(1.14,.88,.62),aft*dayAmt*.6*(1.-.8*uCov));
+    L=mix(L,vec3(1.12,.70,.44),twi*.22);
+    skyH=mix(skyH,vec3(1.,.66,.34)*(.55+.45*dayAmt),.45*twi*(1.-.7*uCov)); // a golden, not mauve, horizon at sunset
+    skyZ=mix(skyZ,skyZ*vec3(1.1,.95,.8)+vec3(.04,.02,0.),.3*twi*(1.-.7*uCov));
+    return;
+  }
   skyH=mix(skyH,vec3(.95,.82,.88)*(.25+.75*dayAmt),.28*dayAmt+.12*twi);
   skyZ=mix(skyZ,skyZ*vec3(1.03,.97,1.03)+.025,.6*dayAmt);
   L*=vec3(1.02,.98,1.);
+}
+// autumn's full moon (tsukimi), larger than the engine's and always full: amber near the horizon, pale when high, with
+// faint maria and a soft halo. Drawn over sky(), so cloudM, the engine's cloud mask, puts the clouds back in front.
+const float MR=.046;
+float cloudM(vec2 q){
+  float m=0.;
+  for(int k=0;k<2;k++){
+    float fk=float(k);
+    float base=hy+.38+fk*.2+(fbm1(q.x*3.1+fk*31.)-.5)*.2;
+    float band=smoothstep(base-.12,base,q.y)*(1.-smoothstep(base+.08,base+.22,q.y));
+    if(band<=0.) continue;
+    vec2 cp=vec2(q.x*(2.2-fk*.8)+fk*9.,q.y*(9.-fk*3.));
+    float th=.4-uCov*.24;
+    m=max(m,smoothstep(th,th+.05,fbm2c(cp,k)*band)*(.75+.15*fk));
+  }
+  return max(m,smoothstep(.55,1.,uCov)*smoothstep(hy,hy+.4,q.y)*.8);
+}
+vec3 bigMoon(vec2 q,vec3 c){
+  vec2 dm=q-moonP;float d=length(dm);
+  if(d>MR*3.5||moonUp<-.1) return c;
+  float vis=(1.-.75*dayAmt)*smoothstep(-.1,.05,moonUp)*(1.-.65*cloudM(q)); // clouds veil it, lit from behind
+  if(vis<=0.) return c;
+  vec3 mc=mix(vec3(1.,.72,.44),vec3(1.,.98,.90),smoothstep(.02,.3,moonUp));
+  if(d<MR){
+    vec2 u=dm/MR;
+    float ma=.55*n2(u*3.+vec2(3.,7.))+.45*n2(u*7.+vec2(11.,2.));
+    mc*=(ma>.6?.88:1.)*(1.-.08*dot(u,u));
+    return mix(c,mc,vis);
+  }
+  return c+mc*exp(-(d-MR)*26.)*.16*vis*night;
 }

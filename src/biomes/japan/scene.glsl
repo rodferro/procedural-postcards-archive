@@ -26,13 +26,14 @@ vec4 bridge(vec2 p){
   return hit?vec4(c*L+e,1.):vec4(0.);
 }
 // the two islets the bridge lands on (left i=0, right i=1), p in screen space: banks of rough boulders rising out of
-// the water at IY(), a few loose stones beyond, then moss and azalea mounds on top, and a small pine on the right one
+// the water at IY(), a few loose stones beyond, then moss and azalea mounds on top, and a small pine on the right one.
+// Autumn: the azaleas turn red and a small ginkgo stands on the left islet
 float IX(float i){return BX+(i<.5?-BW-.07*fsJ:BW+.09*fsJ);}
 float IR(float i){return (i<.5?.12:.14)*fsJ;}
 float IY(){return BY-.024*fsJ;}
 vec4 islet(vec2 p,float i){
   float s=(p.x-IX(i))/IR(i),as=abs(s);
-  if(as>=1.3||p.y<IY()-.001||p.y>BY+.1*fsJ) return vec4(0.);
+  if(as>=1.3||p.y<IY()-.001||p.y>BY+(AUT?.15:.1)*fsJ) return vec4(0.);
   float w=max(1.-s*s,0.),px=p.x*H;
   // the rock line: a lumpy dome of boulders, and loose stones out in the water past the ends
   float top=as<1.?IY()+fsJ*(.05*pow(w,.4)+.012*(n1(px/7.+i*31.)-.4)*pow(w,.2)):
@@ -46,6 +47,10 @@ vec4 islet(vec2 p,float i){
     hit=true;
     c=mix(vec3(.22,.36,.18),vec3(.30,.46,.22),step(.5,hh));                          // moss and grass
     if(mound>.3&&n2(p*vec2(70.,90.)+i*5.)>.45) c=mix(vec3(.72,.24,.42),vec3(.86,.36,.54),step(.5,hh)); // azaleas
+    if(AUT){
+      c=mix(vec3(.30,.34,.16),vec3(.40,.43,.20),step(.5,hh));
+      if(mound>.3&&n2(p*vec2(70.,90.)+i*5.)>.45) c=mix(vec3(.50,.13,.09),vec3(.68,.22,.11),step(.5,hh));
+    }
   }else if(p.y<top){
     // boulders: cells of a jittered grid, each lit on its upper side, with dark cracks between them
     hit=true;
@@ -69,6 +74,18 @@ vec4 islet(vec2 p,float i){
       if(abs(t.x)<.002*fsJ+.0007&&tt<.4){c=vec3(.2,.14,.11);hit=true;}
       float w=(.024-.013*tt)*fsJ*(fract(tt*3.)<.55?1.:.55);
       if(tt>.25&&abs(t.x-.004*fsJ*tt)<w&&fract(tt*3.)<.7){c=mix(vec3(.10,.20,.14),vec3(.16,.29,.18),litF(t.x*lightSide>0.));hit=true;}
+    }
+  }
+  // autumn: a ginkgo on the left islet, a rounded golden crown on a slim trunk
+  if(AUT&&i<.5){
+    float gx=IX(i)-.035*fsJ;
+    vec2 e=(p-vec2(gx,IY()+.11*fsJ))/vec2(.032,.04)/fsJ;
+    float r=length(e)+.3*(n2(p*vec2(150.,170.))-.5);
+    if(abs(p.x-gx)<.0018*fsJ+.0007&&p.y>gtop-.003&&e.y<.2){c=vec3(.22,.16,.12);hit=true;}
+    if(r<1.){
+      float lv=.5+.45*e.y+.35*lightSide*lightK*e.x+(hh-.5)*.3;
+      c=lv<.3?vec3(.62,.46,.10):lv<.62?vec3(.84,.68,.16):vec3(.98,.86,.32);
+      hit=true;
     }
   }
   return hit?vec4(c*L,1.):vec4(0.);
@@ -134,6 +151,13 @@ vec4 cherry(vec2 q,float bx,float dir,vec2 v){
     float lv=.45*lit+.25*clit+.35*under-.1+(ch-.5)*.12+(hash21(floor(q*H)+v)-.5)*.1;
     if(seam<.12&&dy<-.15) lv-=.22;                      // shadow under each clump
     vec3 bc=lv<.28?vec3(.66,.42,.54):lv<.5?vec3(.84,.60,.71):lv<.72?vec3(.95,.78,.85):vec3(1.,.92,.94);
+    if(AUT){ // momiji: crimson to scarlet, with clumps already turned orange (more of them on the right tree)
+      float og=v.x>0.?smoothstep(.25,.9,ch):smoothstep(.5,1.,ch);
+      bc=lv<.28?mix(vec3(.40,.07,.08),vec3(.52,.18,.07),og):lv<.5?mix(vec3(.62,.11,.10),vec3(.76,.33,.09),og):
+        lv<.72?mix(vec3(.82,.20,.12),vec3(.92,.52,.14),og):mix(vec3(.97,.42,.20),vec3(1.,.72,.30),og);
+      cK=bestK; // at night the leaves don't glow like the pale blossoms: only the lanterns' wash lights them
+      return vec4(bc*mix(L,vec3(1.),.02)+bc*vec3(1.,.6,.45)*yoz*.5*(1.-smoothstep(.4,.9,q.y)),1.);
+    }
     // yozakura: at night the lit lanterns below wash the blossoms warm pink, most on the lower branches
     cK=bestK;
     return vec4(bc*mix(L,vec3(1.),.08)+bc*vec3(1.,.55,.5)*yoz*(1.-smoothstep(.45,1.05,q.y)),1.);
@@ -185,6 +209,10 @@ vec3 showers(vec2 q,vec3 col){
 vec3 biomeScene(vec2 q){
   dawnH=smoothstep(.20,.245,uTod)*(1.-smoothstep(.31,.40,uTod))*(1.-uRain)*(1.-smoothstep(.9,1.4,uWind));
   hazeC=mix(skyH*1.05+.04,vec3(.93,.86,.90)*L,.5);
+  if(AUT){ // autumn: a whiter mist that lingers longer into the morning
+    dawnH=smoothstep(.20,.245,uTod)*(1.-smoothstep(.34,.45,uTod))*(1.-uRain)*(1.-smoothstep(.9,1.4,uWind));
+    hazeC=mix(skyH*1.02+.05,vec3(.90,.89,.88)*L,.6);
+  }
   BX=aspect*.5; BW=.27*fsJ; BA=.085*fsJ; BY=hy-(.08+.04*fsJ);
   RX=aspect*.24; RY=shoreJ(RX)+.045;
   SEGW=aspect/ceil(aspect/.42); YTOP=.2;
@@ -216,6 +244,7 @@ vec3 biomeScene(vec2 q){
     if(q.y<RY){vec4 t=toro(vec2(q.x+disp,2.*RY-q.y));r=mix(r,t.rgb,t.a);}
     vec3 wb=mix(vec3(.02,.05,.07),vec3(.11,.26,.26),dayAmt); // jade
     wb=mix(wb,vec3(.36,.22,.26),twi*.4);
+    if(AUT) wb=mix(mix(vec3(.02,.05,.07),vec3(.11,.26,.26),dayAmt),vec3(.40,.27,.16),twi*.4); // autumn: amber at sunset
     col=waterShade(r,wb,q);
     sunUp=su;moonUp=mu;
     if(uRain>0.) col=waterRain(col,q);
@@ -237,9 +266,16 @@ vec3 biomeScene(vec2 q){
     // petals floating on the pond, drifting with the wind; foreshortened by the perspective
     vec2 P=vec2(q.x*wZf*1.2+dcyc(.02,289.),wZf*.9);
     vec2 ci=mod(floor(P),289.);
+    if(!AUT){
     if(H/(.9*wZf*wZf)>4.&&hash21(ci+51.)<.22){
       vec2 f=fract(P)-.5-.6*(vec2(hash21(ci+3.),hash21(ci+8.))-.5);
       if(length(f)<.1) col=mix(col,vec3(.97,.84,.88)*L*.9,.85);
+    }
+    }else if(H/(.9*wZf*wZf)>4.&&hash21(ci+51.)<.3){ // autumn: maple and ginkgo leaves, a little larger
+      vec2 f=fract(P)-.5-.6*(vec2(hash21(ci+3.),hash21(ci+8.))-.5);
+      float lh=hash21(ci+17.);
+      vec3 lc=lh<.45?vec3(.78,.18,.11):lh<.72?vec3(.90,.44,.14):lh<.88?vec3(.93,.76,.24):vec3(.50,.16,.10);
+      if(length(f*vec2(1.,1.2))<.115) col=mix(col,lc*L*.9,.9);
     }
     // the rock under the stone lantern
     vec2 rd=(q-vec2(RX,RY))/vec2(.05*fsJ,.014*fsJ);
@@ -267,7 +303,13 @@ vec3 biomeScene(vec2 q){
         gc=mix(vec3(.58,.53,.44),vec3(.70,.65,.55),step(.5,hash21(floor(q*H)+.7)));
         if(q.y>.054||q.y<.026) gc=vec3(.42,.40,.36);
       }else if(q.y<=.022) gc=mix(vec3(.15,.28,.14),vec3(.22,.36,.18),step(.5,rw));
+      vec3 g0=gc;
       if(hash21(floor(q*H)+7.3)>.94) gc=vec3(.96,.80,.86);
+      if(AUT){ // autumn: grass going straw-gold, and fallen maple and ginkgo leaves, thickest along the water
+        gc=q.y<.058&&q.y>.022?g0:mix(g0,vec3(.46,.42,.18),.4);
+        float lh=hash21(floor(q*H)+7.3),lk=hash21(floor(q*H)+2.9);
+        if(lh>.93-.05*smoothstep(shore-.025,shore,q.y)) gc=lk<.45?vec3(.70,.16,.10):lk<.75?vec3(.84,.40,.13):vec3(.88,.70,.22);
+      }
       col=gc*L*.95;
     }
   }
@@ -314,17 +356,23 @@ vec3 biomeScene(vec2 q){
   float gst=smoothstep(.6,1.3,uWind);
   float cloud=smoothstep(.45,.8,n2(vec2((q.x+uPan)*1.3-dcyc(.12,289.),q.y*1.8+cyc(.03,289.))));
   float pd=((.004+.008*gst)+gst*gst*.3*cloud)*(1.-.7*uRain);
+  if(AUT) pd=((.004+.008*gst)+gst*gst*.1*cloud)*(1.-.7*uRain)*.7; // leaves: fewer than the petals, larger, and a gust
+                                                                      // sends a flurry, not a blizzard
   // at night the petals catch the light, so they read as pale flecks: faint moonlight everywhere, warm lantern light
   // near the string (strongest around its height and the nearest lantern) and the pond's lanterns
   vec3 plit=vec3(.5,.52,.64)*night*(1.-.5*uCov)*(.6+.4*smoothstep(0.,.15,moonUp))
     +LAMP*(yoz*.8*exp(-abs(q.y-YTOP)*4.)+pon*glow(q,pl.xy,14.)*.8+(on1+on2)*.25*exp(-abs(q.y-BY)*6.))
     +vec3(1.,.6,.55)*yoz*.75*(1.-smoothstep(.45,1.05,q.y)); // the same warm wash as the lower blossoms
+  if(AUT) plit*=.4; // leaves are darker than petals: they catch less of it, so a night gust doesn't read as sparks
   for(int k=0;k<3;k++){
     float fk=float(k),h,hc,a;
-    if(tumble(q,k,gst,pd*(fk<.5?.4:fk<1.5?.8:1.),vec2(1.1,1.25),h,hc,a)){
+    if(tumble(q,k,gst,pd*(fk<.5?.4:fk<1.5?.8:1.),AUT?vec2(1.35,1.5):vec2(1.1,1.25),h,hc,a)){
       vec3 pc=hc<.5?vec3(.98,.84,.88):hc<.85?vec3(1.,.93,.95):vec3(.93,.68,.78);
+      if(AUT) pc=hc<.42?vec3(.86,.20,.12):hc<.68?vec3(.95,.47,.15):hc<.86?vec3(.97,.80,.26):vec3(.58,.17,.11);
       pc*=.85+.15*sin(a*2.);
-      col=mix(col,max(pc*max(L,vec3(.22))*mix(.6,1.,dayAmt),pc*plit),.95);
+      vec3 pf=pc*max(L,vec3(.22))*mix(.6,1.,dayAmt);
+      if(AUT) pf=pc*max(L,vec3(.09))*mix(.6,1.,dayAmt); // dark leaves at night, unless the lanterns or the moon light them
+      col=mix(col,max(pf,pc*plit),.95);
     }
   }
   // the lighting pass: shafts only where the canopies don't cover, thicker in the dawn haze; motes rarer than the lake's

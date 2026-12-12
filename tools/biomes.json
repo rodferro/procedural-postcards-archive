@@ -14,7 +14,8 @@
       "name": "Japanese garden",
       "default": "spring",
       "seasons": [
-        "spring"
+        "spring",
+        "autumn"
       ]
     }
   }

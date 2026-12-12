@@ -1,12 +1,20 @@
 // ---------- biome: Japanese garden (spring) ----------
 // Everything Japan-specific lives inside this function; the engine only sees the descriptor it returns.
 BIOMES.japan=(()=>{
-// engine traits as in the lake (see src/biomes/lake/biome.js); wx: gentler spring showers, and heavy rain without
-// lightning in place of a storm; rainLevel: the rain's hiss and patter at half the lake's level
+// engine traits as in the lake (see src/biomes/lake/biome.js); wx: gentler showers, and heavy rain without lightning
+// in place of a storm; rainLevel: the rain's hiss and patter at half the lake's level. The garden's own: frogs,
+// warbler (the uguisu's spring song), autumnLife
 const seasons={
   spring:{id:0,menu:'Spring',label:'Cherry blossom pond',names:{rain:'Showers',storm:'Heavy rain',flurries:'Drizzle'},
     snow:false,lightning:false,windPitch:1.05,windBoost:0,rainLevel:.5,
-    wx:{rain:{cov:.9,rain:.42,dark:.26},storm:{cov:1,rain:.8,dark:.44},flurries:{cov:.7,rain:.18,dark:.1}}}};
+    wx:{rain:{cov:.9,rain:.42,dark:.26},storm:{cov:1,rain:.8,dark:.44},flurries:{cov:.7,rain:.18,dark:.1}},
+    frogs:true,warbler:true},
+  // autumn (momiji): the garden's own traits: no frogs and no warbler song; bell crickets at night, a distant deer at
+  // dusk, dry leaves rustling in the gusts (autumnLife)
+  autumn:{id:1,menu:'Autumn',label:'Maple pond',names:{rain:'Showers',storm:'Heavy rain',flurries:'Drizzle'},
+    snow:false,lightning:false,windPitch:1.05,windBoost:0,rainLevel:.5,
+    wx:{rain:{cov:.9,rain:.42,dark:.26},storm:{cov:1,rain:.8,dark:.44},flurries:{cov:.7,rain:.18,dark:.1}},
+    frogs:false,warbler:false,autumnLife:true}};
 
 // ---- audio. rand is the garden's own random stream (it shadows the engine's): pass it to loop() and burst().
 // Its nodes live in N (also M.japan), rebuilt with the rest of the graph.
@@ -68,6 +76,31 @@ function frog(c,t0){
   g.gain.setValueCurveAtTime(curve,t0,n*pd);o.start(t0);o.stop(t0+n*pd+.02);
   return n*pd;
 }
+// suzumushi (bell cricket), autumn nights: a clear "riiin" near 4.5 kHz, a fast train of pulses under a swell that
+// fades, with a slight pitch drop; each singer repeats it in bouts
+const HANN8=Array.from({length:8},(_,i)=>Math.sin(Math.PI*i/7)**2);
+function suzu(c,t0){
+  const d=c.len*(.85+.3*rand()),n=Math.max(4,Math.round(d*c.rate)),curve=new Float32Array(n*8);
+  for(let i=0;i<n;i++){const x=i/(n-1),env=Math.min(1,x/.12)*(1-.55*x);for(let j=0;j<8;j++)curve[i*8+j]=HANN8[j]*c.amp*env;}
+  const o=AC.createOscillator(),g=AC.createGain(),p=AC.createStereoPanner();
+  o.frequency.setValueAtTime(c.f*1.01,t0);o.frequency.linearRampToValueAtTime(c.f*.985,t0+d);
+  g.gain.value=0;p.pan.value=c.pan;o.connect(g).connect(p).connect(M.bus.insects);
+  g.gain.setValueCurveAtTime(curve,t0,d);o.start(t0);o.stop(t0+d+.02);
+  return d;
+}
+// a sika stag far across the valley at dusk: a long thin whistle that rises, holds and falls,
+// two or three times, with a breath of noise at each start; into the distant chain (N.deerIn: darkened, mostly reverb)
+function deer(t0,pan,amp){
+  const v=tone(pan,N.deerIn,.18),k=.9+rand()*.2,n=2+Math.floor(rand()*2);let t=t0;
+  for(let i=0;i<n;i++){
+    const d=1.3+rand()*.6,a=amp*(1-i*.15);
+    v.f(780*k,t);v.f(1650*k,t+.32,true);v.f(1560*k,t+d*.65,true);v.f(980*k,t+d,true);
+    v.g.gain.setValueAtTime(0,t);v.g.gain.linearRampToValueAtTime(a,t+.18);v.g.gain.setValueAtTime(a*.9,t+d*.6);v.g.gain.linearRampToValueAtTime(0,t+d);
+    burst(t,M.white,'bandpass',1600*k,2,a*.25,.5,pan,N.deerIn,rand);
+    t+=d+1.4+rand()*1.2;
+  }
+  v.start(t0,t);
+}
 // temple bell (bonsho), far away: inharmonic partials, some in beating pairs, each with its own long decay, after the
 // dull thud of the wooden striker
 const BELL=[[.5,.45,16,0],[1,1,12,.55],[1.19,.4,8,.35],[1.51,.28,6,0],[2,.38,5,.8],[2.52,.22,4,0],[2.74,.18,3.5,.3],[3.33,.1,2.4,0],[4.17,.07,1.8,0]];
@@ -89,8 +122,9 @@ return {
   uniformNames:[],
   setUniforms(){},
   setRandom(r){rand=r;}, // export: the garden's seeded stream
-  buses:[['water','Stream',10],['blossoms','Blossoms',35],['birds','Birds',40],['frogs','Frogs',50],['bell','Temple bell',60]],
-  lifeBuses:['birds','frogs'], // through the engine's softened, reverberant life bus
+  buses:[['water','Stream',10],['blossoms','Blossoms, leaves',35],['birds','Birds',40],['frogs','Frogs',50],['insects','Insects',52],
+    ['deer','Deer',55],['bell','Temple bell',60]],
+  lifeBuses:['birds','frogs','insects'], // through the engine's softened, reverberant life bus
   audioInit:[
     [20,()=>{N=M.japan={};
       // the stream: two bands of babbling noise to the right of the pond
@@ -124,10 +158,11 @@ return {
       const dawn=Math.exp(-(((tod-.28)/.05)**2));
       const r=(dawn*.75+day*.18)*calm;
       if(rand()<r*step){const s=rand(),pan=rand()*1.6-.8,a=.35+rand()*.65;
-        if(s<.45)uguisu(t+rand()*.1,pan,.05*a);else if(s<.75)mejiro(t+rand()*.1,pan,.025*a);else hiyodori(t+rand()*.1,pan,.03*a);}
+        if(s<.45&&S.warbler)uguisu(t+rand()*.1,pan,.05*a);else if(s<.75)mejiro(t+rand()*.1,pan,.025*a);else hiyodori(t+rand()*.1,pan,.03*a);}
     }],
     [40,({t})=>{
       // frogs from dusk to dawn, a chorus answering itself; heavy rain quiets them a little
+      if(!S.frogs)return;
       const nightAmt=(1-sstep(.2,.26,tod)+sstep(.77,.83,tod))*(1-.4*cur.rain);
       for(const c of N.frogs){
         if(c.next<t)c.next=t+rand()*2;
@@ -138,10 +173,55 @@ return {
       const gst=sstep(.5,1.3,w);
       for(const g of N.blossom)g.gain.setTargetAtTime((.003+.03*gst*gst)*(1-cur.rain*.6)*(.7+.6*rand()),t,.15);
     }],
+    // autumn (S.autumnLife). Everything here is built on first use, so it draws from the garden's random stream only
+    // in autumn and spring's exports keep their sounds
+    [45,({t})=>{
+      // bell crickets from dusk to dawn, quieter in rain
+      if(!S.autumnLife)return;
+      if(!N.suzu)N.suzu=Array.from({length:7},(_,i)=>{const dist=.3+rand()*.7;return{pan:rand()*1.6-.8,f:4300+rand()*700,
+        rate:40+rand()*20,len:.35+rand()*.25,gap:.45+rand()*.7,next:0,th:i/7,amp:.004+.022*dist*dist};});
+      const nightAmt=(1-sstep(.21,.25,tod)+sstep(.74,.8,tod))*(1-.6*cur.rain);
+      for(const c of N.suzu){
+        if(c.next<t)c.next=t+rand()*2;
+        if(c.next<t+.25){
+          if(c.th<nightAmt*.999){const n=2+Math.floor(rand()*4);for(let i=0;i<n;i++)c.next+=suzu(c,c.next)+c.gap*(.8+.4*rand());c.next+=1+rand()*3;}
+          else c.next+=1+rand()*2;
+        }
+      }
+    }],
+    [55,({t,step,w})=>{
+      // dry leaves: a rustle bed (fixed loop offsets) and skitter grains, both following the gusts, quiet when wet
+      if(!S.autumnLife){if(N.leafBed)for(const g of N.leafBed)g.gain.setTargetAtTime(0,t,.3);return;}
+      if(!N.leafBed)N.leafBed=[[-.5,1.3],[.5,2.9]].map(([pan,off])=>{const s=AC.createBufferSource();s.buffer=M.white;s.loop=true;s.start(0,off);
+        const p=AC.createStereoPanner();p.pan.value=pan;const g=gain(0);
+        chain(s,p,filt('highpass',1600),filt('bandpass',3400,.8),g,M.bus.blossoms);return g;});
+      const gst=sstep(.5,1.3,w),wet=1-cur.rain*.8;
+      for(const g of N.leafBed)g.gain.setTargetAtTime((.002+.028*gst*gst)*wet*(.7+.6*rand()),t,.12);
+      let k=(.6+24*gst*gst)*wet*step;
+      while(k>0){if(rand()<k){const tt=t+rand()*step,a=(.01+.025*rand())*wet,n=1+Math.floor(rand()*4);
+        for(let i=0;i<n;i++)burst(tt+i*(.012+rand()*.03),M.white,'bandpass',2200+rand()*4000,1.4,a*(1-i*.15),.008+rand()*.03,rand()*1.6-.8,M.bus.blossoms,rand);}
+        k-=1;}
+    }],
     [60,({t})=>{
       // the temple bell at dusk: a slow series of strikes while the lanterns are being lit
       if(tod<.7)N.bellCount=0;
       if(tod>.762&&tod<.81&&N.bellCount<7&&t>N.bellNext){bell(t+.05);N.bellCount++;N.bellNext=t+16+rand()*10;}
+    }],
+    [70,({t,step})=>{
+      // autumn dusk: a deer calls once or twice from far across the valley (at least once each dusk), sometimes answered
+      if(!S.autumnLife)return;
+      if(!N.deerIn){
+        N.deerIn=gain(1);const lp=filt('lowpass',2200);N.deerIn.connect(lp);lp.connect(gain(.3)).connect(M.bus.deer);
+        const sr=AC.sampleRate,ir=AC.createBuffer(2,sr*3.5,sr);
+        for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<d.length;i++)d[i]=(rand()*2-1)*Math.pow(1-i/d.length,3);}
+        const cv=AC.createConvolver();cv.buffer=ir;lp.connect(cv);chain(cv,gain(.6),M.bus.deer);
+        N.deerNext=0;N.deerCount=0;
+      }
+      if(tod<.7){N.deerCount=0;return;}
+      if(tod>.735&&tod<.83&&cur.rain<.3&&N.deerCount<2&&t>N.deerNext&&(rand()<.03*step||(tod>.8&&!N.deerCount))){
+        const pan=rand()*1.2-.6;deer(t+.05,pan,.055);N.deerCount++;N.deerNext=t+25+rand()*20;
+        if(rand()<.35)deer(t+8+rand()*4,-pan*.8,.028);
+      }
     }]]
 };
 })();

@@ -7,14 +7,20 @@ vec3 world(vec2 q,bool refl){
     float g=fbm2(q*vec2(36.,54.));
     vec3 hill=mix(vec3(.25,.40,.25),vec3(.33,.49,.29),step(.5,g));
     if(.65*n2(q*vec2(16.,26.)+vec2(5.,2.))+.35*n2(q*vec2(41.,60.))>.58) hill=mix(vec3(.80,.58,.66),vec3(.92,.74,.80),step(.5,g));
+    if(AUT){ // autumn: a patchwork of maple reds, oranges and ginkgo gold among the evergreens
+      float pk=.65*n2(q*vec2(14.,22.)+vec2(3.,7.))+.35*n2(q*vec2(38.,55.)+1.);
+      vec3 a=pk<.36?vec3(.20,.30,.20):pk<.5?vec3(.58,.17,.12):pk<.62?vec3(.72,.34,.13):pk<.7?vec3(.78,.62,.20):vec3(.55,.26,.14);
+      hill=a*mix(.85,1.08,step(.5,g));
+    }
     c=mix(hill*L,skyH,.3+uDark*.3);
   }else if(q.y<ch){
     float lf=litF(cone(q.x+lightSide*.03)<q.y+.015);
     vec3 rock=mix(vec3(.34,.37,.52),vec3(.47,.50,.65),lf);
     float sl=hy+.19+.04*(fbm1(q.x*11.)-.5)-.06*pow(n1(q.x*34.+3.),3.); // ragged snowline, with streaks down the gullies
+    if(AUT) sl+=.035; // only the first snow on the summit
     if(q.y>sl) rock=mix(vec3(.72,.76,.88),vec3(.96,.96,1.),lf);
     c=mix(rock*L,skyH,.42+uDark*.4);
-  }else c=sky(q);
+  }else{c=sky(q);if(AUT) c=bigMoon(q,c);}
   // pagoda on the left hill
   float px=pagX();
   vec2 pp=q-vec2(px,hillJ(px)-.008);
@@ -38,6 +44,11 @@ vec3 world(vec2 q,bool refl){
     if(length(dd)<rr*(.85+.3*n2(q*160.+ci))){
       float lf=litF(dd.x*lightSide+dd.y*.5>0.);
       vec3 tc=hash21(vec2(ci,6.))<.45?mix(vec3(.80,.56,.64),vec3(.95,.77,.83),lf):mix(vec3(.18,.31,.20),vec3(.28,.45,.27),lf);
+      if(AUT){ // maples, a few ginkgos (gold) and some evergreens
+        float tk=hash21(vec2(ci,6.));
+        tc=tk<.42?mix(vec3(.60,.13,.10),vec3(.84,.26,.14),lf):tk<.62?mix(vec3(.74,.34,.12),vec3(.93,.52,.18),lf):
+          tk<.78?mix(vec3(.80,.64,.16),vec3(.97,.84,.30),lf):mix(vec3(.18,.31,.20),vec3(.28,.45,.27),lf);
+      }
       c=mix(tc*L,skyH,.16+uDark*.3);
     }else if(abs(q.x-cc.x)<.0014&&q.y<cc.y) c=mix(vec3(.18,.13,.11)*L,skyH,.2);
   }
@@ -58,5 +69,13 @@ vec3 world(vec2 q,bool refl){
   }
   // pastel haze over the far bank, thicker at dawn
   c=mix(c,hazeC,exp(-pow((q.y-hy)/.06,2.))*(.24+.4*dawnH));
+  // autumn morning: banks of valley mist drifting across the foot of the hills and the massif's lower slopes
+  if(AUT&&dawnH>0.) for(int k=0;k<2;k++){
+    float fk=float(k),my=hy+.035+fk*.06+.012*(fbm1(q.x*2.3+fk*7.)-.5);
+    float band=exp(-pow((q.y-my)/(.022+fk*.008),2.));
+    if(band<.02) continue;
+    float wn=.6*n2(vec2(q.x*(3.5+fk*2.)+dcyc(.012+fk*.008,289.)+fk*5.,q.y*24.))+.4*n2(vec2(q.x*9.+dcyc(.03,289.),q.y*50.+fk));
+    c=mix(c,hazeC*1.04,dawnH*band*smoothstep(.3,.7,wn)*(.85-fk*.25));
+  }
   return c;
 }

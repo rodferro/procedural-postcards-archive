@@ -593,7 +593,7 @@ vec3 biomeScene(vec2 q){
   return lightPass(q,col,1.-fgA,med,1.,vec4(4.5,.42,.88,.34)); // a few wide, soft beams, behind the foreground
 }
 </script>
-<script id="glsl-japan" type="x-shader/x-fragment">// Japanese garden biome. Seasons: uSeason 0 spring.
+<script id="glsl-japan" type="x-shader/x-fragment">// Japanese garden biome. Seasons: uSeason 0 spring, 1 autumn (momiji).
 // Layout: far, a snow-capped volcanic cone, hills with a pagoda (left) and a torii on the far bank (right), all in
 // world() and reflected; middle, the pond with the red arched bridge and a stone lantern on a rock, which reflect
 // about their own waterlines; near, the bank with a gravel path, a string of paper lanterns and two framing cherry
@@ -606,6 +606,7 @@ float RX, RY;       // stone lantern: x and the waterline of its rock
 float SEGW, YTOP;   // paper lantern string: span between posts, height of the post tops
 float yoz;          // yozakura: how much the lit lanterns warm the blossoms at night
 float cK;           // set by cherry(): how far inside the canopy outline the last hit was (-1 for trunk and branches)
+bool AUT;           // autumn: maples for the cherries, falling leaves, valley mist, a large full moon
 
 // ---- lanterns: lit one by one from just before sunset, in the order of their numbers i, and put out one by one
 // after dawn. Numbers: 0 the stone lantern, 1-2 the bridge's end-post lanterns, 3-4 those by the torii, 5 on the
@@ -679,14 +680,58 @@ float torii(vec2 p,float s){
 }
 
 void biomeSetup(){
+  AUT=uSeason>.5;
   hy=aspect<1.?.50:.44;
   fsJ=clamp(aspect/1.6,.5,1.);
 }
-// spring: a pastel lavender-pink horizon and softer, slightly warm light
+// spring: a pastel lavender-pink horizon and softer, slightly warm light. Autumn: a clear deep blue over an amber
+// horizon, and light that turns golden through the afternoon and richer at sunset
 void biomeLight(){
+  if(AUT){
+    float aft=smoothstep(.5,.68,uTod)*(1.-smoothstep(.76,.79,uTod));
+    skyH=mix(skyH,vec3(.98,.82,.60)*(.25+.75*dayAmt),.2*dayAmt+.18*twi);
+    skyZ=mix(skyZ,skyZ*vec3(.92,.98,1.05),.6*dayAmt);
+    L*=vec3(1.04,.99,.92);
+    skyH=mix(skyH,vec3(1.,.78,.52)*(.3+.7*dayAmt),aft*dayAmt*.25*(1.-.8*uCov));
+    L=mix(L,L*vec3(1.14,.88,.62),aft*dayAmt*.6*(1.-.8*uCov));
+    L=mix(L,vec3(1.12,.70,.44),twi*.22);
+    skyH=mix(skyH,vec3(1.,.66,.34)*(.55+.45*dayAmt),.45*twi*(1.-.7*uCov)); // a golden, not mauve, horizon at sunset
+    skyZ=mix(skyZ,skyZ*vec3(1.1,.95,.8)+vec3(.04,.02,0.),.3*twi*(1.-.7*uCov));
+    return;
+  }
   skyH=mix(skyH,vec3(.95,.82,.88)*(.25+.75*dayAmt),.28*dayAmt+.12*twi);
   skyZ=mix(skyZ,skyZ*vec3(1.03,.97,1.03)+.025,.6*dayAmt);
   L*=vec3(1.02,.98,1.);
+}
+// autumn's full moon (tsukimi), larger than the engine's and always full: amber near the horizon, pale when high, with
+// faint maria and a soft halo. Drawn over sky(), so cloudM, the engine's cloud mask, puts the clouds back in front.
+const float MR=.046;
+float cloudM(vec2 q){
+  float m=0.;
+  for(int k=0;k<2;k++){
+    float fk=float(k);
+    float base=hy+.38+fk*.2+(fbm1(q.x*3.1+fk*31.)-.5)*.2;
+    float band=smoothstep(base-.12,base,q.y)*(1.-smoothstep(base+.08,base+.22,q.y));
+    if(band<=0.) continue;
+    vec2 cp=vec2(q.x*(2.2-fk*.8)+fk*9.,q.y*(9.-fk*3.));
+    float th=.4-uCov*.24;
+    m=max(m,smoothstep(th,th+.05,fbm2c(cp,k)*band)*(.75+.15*fk));
+  }
+  return max(m,smoothstep(.55,1.,uCov)*smoothstep(hy,hy+.4,q.y)*.8);
+}
+vec3 bigMoon(vec2 q,vec3 c){
+  vec2 dm=q-moonP;float d=length(dm);
+  if(d>MR*3.5||moonUp<-.1) return c;
+  float vis=(1.-.75*dayAmt)*smoothstep(-.1,.05,moonUp)*(1.-.65*cloudM(q)); // clouds veil it, lit from behind
+  if(vis<=0.) return c;
+  vec3 mc=mix(vec3(1.,.72,.44),vec3(1.,.98,.90),smoothstep(.02,.3,moonUp));
+  if(d<MR){
+    vec2 u=dm/MR;
+    float ma=.55*n2(u*3.+vec2(3.,7.))+.45*n2(u*7.+vec2(11.,2.));
+    mc*=(ma>.6?.88:1.)*(1.-.08*dot(u,u));
+    return mix(c,mc,vis);
+  }
+  return c+mc*exp(-(d-MR)*26.)*.16*vis*night;
 }
 vec3 world(vec2 q,bool refl){
   q.x+=uPan; // world coordinates
@@ -697,14 +742,20 @@ vec3 world(vec2 q,bool refl){
     float g=fbm2(q*vec2(36.,54.));
     vec3 hill=mix(vec3(.25,.40,.25),vec3(.33,.49,.29),step(.5,g));
     if(.65*n2(q*vec2(16.,26.)+vec2(5.,2.))+.35*n2(q*vec2(41.,60.))>.58) hill=mix(vec3(.80,.58,.66),vec3(.92,.74,.80),step(.5,g));
+    if(AUT){ // autumn: a patchwork of maple reds, oranges and ginkgo gold among the evergreens
+      float pk=.65*n2(q*vec2(14.,22.)+vec2(3.,7.))+.35*n2(q*vec2(38.,55.)+1.);
+      vec3 a=pk<.36?vec3(.20,.30,.20):pk<.5?vec3(.58,.17,.12):pk<.62?vec3(.72,.34,.13):pk<.7?vec3(.78,.62,.20):vec3(.55,.26,.14);
+      hill=a*mix(.85,1.08,step(.5,g));
+    }
     c=mix(hill*L,skyH,.3+uDark*.3);
   }else if(q.y<ch){
     float lf=litF(cone(q.x+lightSide*.03)<q.y+.015);
     vec3 rock=mix(vec3(.34,.37,.52),vec3(.47,.50,.65),lf);
     float sl=hy+.19+.04*(fbm1(q.x*11.)-.5)-.06*pow(n1(q.x*34.+3.),3.); // ragged snowline, with streaks down the gullies
+    if(AUT) sl+=.035; // only the first snow on the summit
     if(q.y>sl) rock=mix(vec3(.72,.76,.88),vec3(.96,.96,1.),lf);
     c=mix(rock*L,skyH,.42+uDark*.4);
-  }else c=sky(q);
+  }else{c=sky(q);if(AUT) c=bigMoon(q,c);}
   // pagoda on the left hill
   float px=pagX();
   vec2 pp=q-vec2(px,hillJ(px)-.008);
@@ -728,6 +779,11 @@ vec3 world(vec2 q,bool refl){
     if(length(dd)<rr*(.85+.3*n2(q*160.+ci))){
       float lf=litF(dd.x*lightSide+dd.y*.5>0.);
       vec3 tc=hash21(vec2(ci,6.))<.45?mix(vec3(.80,.56,.64),vec3(.95,.77,.83),lf):mix(vec3(.18,.31,.20),vec3(.28,.45,.27),lf);
+      if(AUT){ // maples, a few ginkgos (gold) and some evergreens
+        float tk=hash21(vec2(ci,6.));
+        tc=tk<.42?mix(vec3(.60,.13,.10),vec3(.84,.26,.14),lf):tk<.62?mix(vec3(.74,.34,.12),vec3(.93,.52,.18),lf):
+          tk<.78?mix(vec3(.80,.64,.16),vec3(.97,.84,.30),lf):mix(vec3(.18,.31,.20),vec3(.28,.45,.27),lf);
+      }
       c=mix(tc*L,skyH,.16+uDark*.3);
     }else if(abs(q.x-cc.x)<.0014&&q.y<cc.y) c=mix(vec3(.18,.13,.11)*L,skyH,.2);
   }
@@ -748,6 +804,14 @@ vec3 world(vec2 q,bool refl){
   }
   // pastel haze over the far bank, thicker at dawn
   c=mix(c,hazeC,exp(-pow((q.y-hy)/.06,2.))*(.24+.4*dawnH));
+  // autumn morning: banks of valley mist drifting across the foot of the hills and the massif's lower slopes
+  if(AUT&&dawnH>0.) for(int k=0;k<2;k++){
+    float fk=float(k),my=hy+.035+fk*.06+.012*(fbm1(q.x*2.3+fk*7.)-.5);
+    float band=exp(-pow((q.y-my)/(.022+fk*.008),2.));
+    if(band<.02) continue;
+    float wn=.6*n2(vec2(q.x*(3.5+fk*2.)+dcyc(.012+fk*.008,289.)+fk*5.,q.y*24.))+.4*n2(vec2(q.x*9.+dcyc(.03,289.),q.y*50.+fk));
+    c=mix(c,hazeC*1.04,dawnH*band*smoothstep(.3,.7,wn)*(.85-fk*.25));
+  }
   return c;
 }
 // the red drum bridge (taiko-bashi) seen from the side, p in screen space; rgb, and a=1 where the bridge is.
@@ -778,13 +842,14 @@ vec4 bridge(vec2 p){
   return hit?vec4(c*L+e,1.):vec4(0.);
 }
 // the two islets the bridge lands on (left i=0, right i=1), p in screen space: banks of rough boulders rising out of
-// the water at IY(), a few loose stones beyond, then moss and azalea mounds on top, and a small pine on the right one
+// the water at IY(), a few loose stones beyond, then moss and azalea mounds on top, and a small pine on the right one.
+// Autumn: the azaleas turn red and a small ginkgo stands on the left islet
 float IX(float i){return BX+(i<.5?-BW-.07*fsJ:BW+.09*fsJ);}
 float IR(float i){return (i<.5?.12:.14)*fsJ;}
 float IY(){return BY-.024*fsJ;}
 vec4 islet(vec2 p,float i){
   float s=(p.x-IX(i))/IR(i),as=abs(s);
-  if(as>=1.3||p.y<IY()-.001||p.y>BY+.1*fsJ) return vec4(0.);
+  if(as>=1.3||p.y<IY()-.001||p.y>BY+(AUT?.15:.1)*fsJ) return vec4(0.);
   float w=max(1.-s*s,0.),px=p.x*H;
   // the rock line: a lumpy dome of boulders, and loose stones out in the water past the ends
   float top=as<1.?IY()+fsJ*(.05*pow(w,.4)+.012*(n1(px/7.+i*31.)-.4)*pow(w,.2)):
@@ -798,6 +863,10 @@ vec4 islet(vec2 p,float i){
     hit=true;
     c=mix(vec3(.22,.36,.18),vec3(.30,.46,.22),step(.5,hh));                          // moss and grass
     if(mound>.3&&n2(p*vec2(70.,90.)+i*5.)>.45) c=mix(vec3(.72,.24,.42),vec3(.86,.36,.54),step(.5,hh)); // azaleas
+    if(AUT){
+      c=mix(vec3(.30,.34,.16),vec3(.40,.43,.20),step(.5,hh));
+      if(mound>.3&&n2(p*vec2(70.,90.)+i*5.)>.45) c=mix(vec3(.50,.13,.09),vec3(.68,.22,.11),step(.5,hh));
+    }
   }else if(p.y<top){
     // boulders: cells of a jittered grid, each lit on its upper side, with dark cracks between them
     hit=true;
@@ -821,6 +890,18 @@ vec4 islet(vec2 p,float i){
       if(abs(t.x)<.002*fsJ+.0007&&tt<.4){c=vec3(.2,.14,.11);hit=true;}
       float w=(.024-.013*tt)*fsJ*(fract(tt*3.)<.55?1.:.55);
       if(tt>.25&&abs(t.x-.004*fsJ*tt)<w&&fract(tt*3.)<.7){c=mix(vec3(.10,.20,.14),vec3(.16,.29,.18),litF(t.x*lightSide>0.));hit=true;}
+    }
+  }
+  // autumn: a ginkgo on the left islet, a rounded golden crown on a slim trunk
+  if(AUT&&i<.5){
+    float gx=IX(i)-.035*fsJ;
+    vec2 e=(p-vec2(gx,IY()+.11*fsJ))/vec2(.032,.04)/fsJ;
+    float r=length(e)+.3*(n2(p*vec2(150.,170.))-.5);
+    if(abs(p.x-gx)<.0018*fsJ+.0007&&p.y>gtop-.003&&e.y<.2){c=vec3(.22,.16,.12);hit=true;}
+    if(r<1.){
+      float lv=.5+.45*e.y+.35*lightSide*lightK*e.x+(hh-.5)*.3;
+      c=lv<.3?vec3(.62,.46,.10):lv<.62?vec3(.84,.68,.16):vec3(.98,.86,.32);
+      hit=true;
     }
   }
   return hit?vec4(c*L,1.):vec4(0.);
@@ -886,6 +967,13 @@ vec4 cherry(vec2 q,float bx,float dir,vec2 v){
     float lv=.45*lit+.25*clit+.35*under-.1+(ch-.5)*.12+(hash21(floor(q*H)+v)-.5)*.1;
     if(seam<.12&&dy<-.15) lv-=.22;                      // shadow under each clump
     vec3 bc=lv<.28?vec3(.66,.42,.54):lv<.5?vec3(.84,.60,.71):lv<.72?vec3(.95,.78,.85):vec3(1.,.92,.94);
+    if(AUT){ // momiji: crimson to scarlet, with clumps already turned orange (more of them on the right tree)
+      float og=v.x>0.?smoothstep(.25,.9,ch):smoothstep(.5,1.,ch);
+      bc=lv<.28?mix(vec3(.40,.07,.08),vec3(.52,.18,.07),og):lv<.5?mix(vec3(.62,.11,.10),vec3(.76,.33,.09),og):
+        lv<.72?mix(vec3(.82,.20,.12),vec3(.92,.52,.14),og):mix(vec3(.97,.42,.20),vec3(1.,.72,.30),og);
+      cK=bestK; // at night the leaves don't glow like the pale blossoms: only the lanterns' wash lights them
+      return vec4(bc*mix(L,vec3(1.),.02)+bc*vec3(1.,.6,.45)*yoz*.5*(1.-smoothstep(.4,.9,q.y)),1.);
+    }
     // yozakura: at night the lit lanterns below wash the blossoms warm pink, most on the lower branches
     cK=bestK;
     return vec4(bc*mix(L,vec3(1.),.08)+bc*vec3(1.,.55,.5)*yoz*(1.-smoothstep(.45,1.05,q.y)),1.);
@@ -937,6 +1025,10 @@ vec3 showers(vec2 q,vec3 col){
 vec3 biomeScene(vec2 q){
   dawnH=smoothstep(.20,.245,uTod)*(1.-smoothstep(.31,.40,uTod))*(1.-uRain)*(1.-smoothstep(.9,1.4,uWind));
   hazeC=mix(skyH*1.05+.04,vec3(.93,.86,.90)*L,.5);
+  if(AUT){ // autumn: a whiter mist that lingers longer into the morning
+    dawnH=smoothstep(.20,.245,uTod)*(1.-smoothstep(.34,.45,uTod))*(1.-uRain)*(1.-smoothstep(.9,1.4,uWind));
+    hazeC=mix(skyH*1.02+.05,vec3(.90,.89,.88)*L,.6);
+  }
   BX=aspect*.5; BW=.27*fsJ; BA=.085*fsJ; BY=hy-(.08+.04*fsJ);
   RX=aspect*.24; RY=shoreJ(RX)+.045;
   SEGW=aspect/ceil(aspect/.42); YTOP=.2;
@@ -968,6 +1060,7 @@ vec3 biomeScene(vec2 q){
     if(q.y<RY){vec4 t=toro(vec2(q.x+disp,2.*RY-q.y));r=mix(r,t.rgb,t.a);}
     vec3 wb=mix(vec3(.02,.05,.07),vec3(.11,.26,.26),dayAmt); // jade
     wb=mix(wb,vec3(.36,.22,.26),twi*.4);
+    if(AUT) wb=mix(mix(vec3(.02,.05,.07),vec3(.11,.26,.26),dayAmt),vec3(.40,.27,.16),twi*.4); // autumn: amber at sunset
     col=waterShade(r,wb,q);
     sunUp=su;moonUp=mu;
     if(uRain>0.) col=waterRain(col,q);
@@ -989,9 +1082,16 @@ vec3 biomeScene(vec2 q){
     // petals floating on the pond, drifting with the wind; foreshortened by the perspective
     vec2 P=vec2(q.x*wZf*1.2+dcyc(.02,289.),wZf*.9);
     vec2 ci=mod(floor(P),289.);
+    if(!AUT){
     if(H/(.9*wZf*wZf)>4.&&hash21(ci+51.)<.22){
       vec2 f=fract(P)-.5-.6*(vec2(hash21(ci+3.),hash21(ci+8.))-.5);
       if(length(f)<.1) col=mix(col,vec3(.97,.84,.88)*L*.9,.85);
+    }
+    }else if(H/(.9*wZf*wZf)>4.&&hash21(ci+51.)<.3){ // autumn: maple and ginkgo leaves, a little larger
+      vec2 f=fract(P)-.5-.6*(vec2(hash21(ci+3.),hash21(ci+8.))-.5);
+      float lh=hash21(ci+17.);
+      vec3 lc=lh<.45?vec3(.78,.18,.11):lh<.72?vec3(.90,.44,.14):lh<.88?vec3(.93,.76,.24):vec3(.50,.16,.10);
+      if(length(f*vec2(1.,1.2))<.115) col=mix(col,lc*L*.9,.9);
     }
     // the rock under the stone lantern
     vec2 rd=(q-vec2(RX,RY))/vec2(.05*fsJ,.014*fsJ);
@@ -1019,7 +1119,13 @@ vec3 biomeScene(vec2 q){
         gc=mix(vec3(.58,.53,.44),vec3(.70,.65,.55),step(.5,hash21(floor(q*H)+.7)));
         if(q.y>.054||q.y<.026) gc=vec3(.42,.40,.36);
       }else if(q.y<=.022) gc=mix(vec3(.15,.28,.14),vec3(.22,.36,.18),step(.5,rw));
+      vec3 g0=gc;
       if(hash21(floor(q*H)+7.3)>.94) gc=vec3(.96,.80,.86);
+      if(AUT){ // autumn: grass going straw-gold, and fallen maple and ginkgo leaves, thickest along the water
+        gc=q.y<.058&&q.y>.022?g0:mix(g0,vec3(.46,.42,.18),.4);
+        float lh=hash21(floor(q*H)+7.3),lk=hash21(floor(q*H)+2.9);
+        if(lh>.93-.05*smoothstep(shore-.025,shore,q.y)) gc=lk<.45?vec3(.70,.16,.10):lk<.75?vec3(.84,.40,.13):vec3(.88,.70,.22);
+      }
       col=gc*L*.95;
     }
   }
@@ -1066,17 +1172,23 @@ vec3 biomeScene(vec2 q){
   float gst=smoothstep(.6,1.3,uWind);
   float cloud=smoothstep(.45,.8,n2(vec2((q.x+uPan)*1.3-dcyc(.12,289.),q.y*1.8+cyc(.03,289.))));
   float pd=((.004+.008*gst)+gst*gst*.3*cloud)*(1.-.7*uRain);
+  if(AUT) pd=((.004+.008*gst)+gst*gst*.1*cloud)*(1.-.7*uRain)*.7; // leaves: fewer than the petals, larger, and a gust
+                                                                      // sends a flurry, not a blizzard
   // at night the petals catch the light, so they read as pale flecks: faint moonlight everywhere, warm lantern light
   // near the string (strongest around its height and the nearest lantern) and the pond's lanterns
   vec3 plit=vec3(.5,.52,.64)*night*(1.-.5*uCov)*(.6+.4*smoothstep(0.,.15,moonUp))
     +LAMP*(yoz*.8*exp(-abs(q.y-YTOP)*4.)+pon*glow(q,pl.xy,14.)*.8+(on1+on2)*.25*exp(-abs(q.y-BY)*6.))
     +vec3(1.,.6,.55)*yoz*.75*(1.-smoothstep(.45,1.05,q.y)); // the same warm wash as the lower blossoms
+  if(AUT) plit*=.4; // leaves are darker than petals: they catch less of it, so a night gust doesn't read as sparks
   for(int k=0;k<3;k++){
     float fk=float(k),h,hc,a;
-    if(tumble(q,k,gst,pd*(fk<.5?.4:fk<1.5?.8:1.),vec2(1.1,1.25),h,hc,a)){
+    if(tumble(q,k,gst,pd*(fk<.5?.4:fk<1.5?.8:1.),AUT?vec2(1.35,1.5):vec2(1.1,1.25),h,hc,a)){
       vec3 pc=hc<.5?vec3(.98,.84,.88):hc<.85?vec3(1.,.93,.95):vec3(.93,.68,.78);
+      if(AUT) pc=hc<.42?vec3(.86,.20,.12):hc<.68?vec3(.95,.47,.15):hc<.86?vec3(.97,.80,.26):vec3(.58,.17,.11);
       pc*=.85+.15*sin(a*2.);
-      col=mix(col,max(pc*max(L,vec3(.22))*mix(.6,1.,dayAmt),pc*plit),.95);
+      vec3 pf=pc*max(L,vec3(.22))*mix(.6,1.,dayAmt);
+      if(AUT) pf=pc*max(L,vec3(.09))*mix(.6,1.,dayAmt); // dark leaves at night, unless the lanterns or the moon light them
+      col=mix(col,max(pf,pc*plit),.95);
     }
   }
   // the lighting pass: shafts only where the canopies don't cover, thicker in the dawn haze; motes rarer than the lake's
@@ -1559,12 +1671,20 @@ return {
 // ---------- biome: Japanese garden (spring) ----------
 // Everything Japan-specific lives inside this function; the engine only sees the descriptor it returns.
 BIOMES.japan=(()=>{
-// engine traits as in the lake (see src/biomes/lake/biome.js); wx: gentler spring showers, and heavy rain without
-// lightning in place of a storm; rainLevel: the rain's hiss and patter at half the lake's level
+// engine traits as in the lake (see src/biomes/lake/biome.js); wx: gentler showers, and heavy rain without lightning
+// in place of a storm; rainLevel: the rain's hiss and patter at half the lake's level. The garden's own: frogs,
+// warbler (the uguisu's spring song), autumnLife
 const seasons={
   spring:{id:0,menu:'Spring',label:'Cherry blossom pond',names:{rain:'Showers',storm:'Heavy rain',flurries:'Drizzle'},
     snow:false,lightning:false,windPitch:1.05,windBoost:0,rainLevel:.5,
-    wx:{rain:{cov:.9,rain:.42,dark:.26},storm:{cov:1,rain:.8,dark:.44},flurries:{cov:.7,rain:.18,dark:.1}}}};
+    wx:{rain:{cov:.9,rain:.42,dark:.26},storm:{cov:1,rain:.8,dark:.44},flurries:{cov:.7,rain:.18,dark:.1}},
+    frogs:true,warbler:true},
+  // autumn (momiji): the garden's own traits: no frogs and no warbler song; bell crickets at night, a distant deer at
+  // dusk, dry leaves rustling in the gusts (autumnLife)
+  autumn:{id:1,menu:'Autumn',label:'Maple pond',names:{rain:'Showers',storm:'Heavy rain',flurries:'Drizzle'},
+    snow:false,lightning:false,windPitch:1.05,windBoost:0,rainLevel:.5,
+    wx:{rain:{cov:.9,rain:.42,dark:.26},storm:{cov:1,rain:.8,dark:.44},flurries:{cov:.7,rain:.18,dark:.1}},
+    frogs:false,warbler:false,autumnLife:true}};
 
 // ---- audio. rand is the garden's own random stream (it shadows the engine's): pass it to loop() and burst().
 // Its nodes live in N (also M.japan), rebuilt with the rest of the graph.
@@ -1626,6 +1746,31 @@ function frog(c,t0){
   g.gain.setValueCurveAtTime(curve,t0,n*pd);o.start(t0);o.stop(t0+n*pd+.02);
   return n*pd;
 }
+// suzumushi (bell cricket), autumn nights: a clear "riiin" near 4.5 kHz, a fast train of pulses under a swell that
+// fades, with a slight pitch drop; each singer repeats it in bouts
+const HANN8=Array.from({length:8},(_,i)=>Math.sin(Math.PI*i/7)**2);
+function suzu(c,t0){
+  const d=c.len*(.85+.3*rand()),n=Math.max(4,Math.round(d*c.rate)),curve=new Float32Array(n*8);
+  for(let i=0;i<n;i++){const x=i/(n-1),env=Math.min(1,x/.12)*(1-.55*x);for(let j=0;j<8;j++)curve[i*8+j]=HANN8[j]*c.amp*env;}
+  const o=AC.createOscillator(),g=AC.createGain(),p=AC.createStereoPanner();
+  o.frequency.setValueAtTime(c.f*1.01,t0);o.frequency.linearRampToValueAtTime(c.f*.985,t0+d);
+  g.gain.value=0;p.pan.value=c.pan;o.connect(g).connect(p).connect(M.bus.insects);
+  g.gain.setValueCurveAtTime(curve,t0,d);o.start(t0);o.stop(t0+d+.02);
+  return d;
+}
+// a sika stag far across the valley at dusk: a long thin whistle that rises, holds and falls,
+// two or three times, with a breath of noise at each start; into the distant chain (N.deerIn: darkened, mostly reverb)
+function deer(t0,pan,amp){
+  const v=tone(pan,N.deerIn,.18),k=.9+rand()*.2,n=2+Math.floor(rand()*2);let t=t0;
+  for(let i=0;i<n;i++){
+    const d=1.3+rand()*.6,a=amp*(1-i*.15);
+    v.f(780*k,t);v.f(1650*k,t+.32,true);v.f(1560*k,t+d*.65,true);v.f(980*k,t+d,true);
+    v.g.gain.setValueAtTime(0,t);v.g.gain.linearRampToValueAtTime(a,t+.18);v.g.gain.setValueAtTime(a*.9,t+d*.6);v.g.gain.linearRampToValueAtTime(0,t+d);
+    burst(t,M.white,'bandpass',1600*k,2,a*.25,.5,pan,N.deerIn,rand);
+    t+=d+1.4+rand()*1.2;
+  }
+  v.start(t0,t);
+}
 // temple bell (bonsho), far away: inharmonic partials, some in beating pairs, each with its own long decay, after the
 // dull thud of the wooden striker
 const BELL=[[.5,.45,16,0],[1,1,12,.55],[1.19,.4,8,.35],[1.51,.28,6,0],[2,.38,5,.8],[2.52,.22,4,0],[2.74,.18,3.5,.3],[3.33,.1,2.4,0],[4.17,.07,1.8,0]];
@@ -1647,8 +1792,9 @@ return {
   uniformNames:[],
   setUniforms(){},
   setRandom(r){rand=r;}, // export: the garden's seeded stream
-  buses:[['water','Stream',10],['blossoms','Blossoms',35],['birds','Birds',40],['frogs','Frogs',50],['bell','Temple bell',60]],
-  lifeBuses:['birds','frogs'], // through the engine's softened, reverberant life bus
+  buses:[['water','Stream',10],['blossoms','Blossoms, leaves',35],['birds','Birds',40],['frogs','Frogs',50],['insects','Insects',52],
+    ['deer','Deer',55],['bell','Temple bell',60]],
+  lifeBuses:['birds','frogs','insects'], // through the engine's softened, reverberant life bus
   audioInit:[
     [20,()=>{N=M.japan={};
       // the stream: two bands of babbling noise to the right of the pond
@@ -1682,10 +1828,11 @@ return {
       const dawn=Math.exp(-(((tod-.28)/.05)**2));
       const r=(dawn*.75+day*.18)*calm;
       if(rand()<r*step){const s=rand(),pan=rand()*1.6-.8,a=.35+rand()*.65;
-        if(s<.45)uguisu(t+rand()*.1,pan,.05*a);else if(s<.75)mejiro(t+rand()*.1,pan,.025*a);else hiyodori(t+rand()*.1,pan,.03*a);}
+        if(s<.45&&S.warbler)uguisu(t+rand()*.1,pan,.05*a);else if(s<.75)mejiro(t+rand()*.1,pan,.025*a);else hiyodori(t+rand()*.1,pan,.03*a);}
     }],
     [40,({t})=>{
       // frogs from dusk to dawn, a chorus answering itself; heavy rain quiets them a little
+      if(!S.frogs)return;
       const nightAmt=(1-sstep(.2,.26,tod)+sstep(.77,.83,tod))*(1-.4*cur.rain);
       for(const c of N.frogs){
         if(c.next<t)c.next=t+rand()*2;
@@ -1696,10 +1843,55 @@ return {
       const gst=sstep(.5,1.3,w);
       for(const g of N.blossom)g.gain.setTargetAtTime((.003+.03*gst*gst)*(1-cur.rain*.6)*(.7+.6*rand()),t,.15);
     }],
+    // autumn (S.autumnLife). Everything here is built on first use, so it draws from the garden's random stream only
+    // in autumn and spring's exports keep their sounds
+    [45,({t})=>{
+      // bell crickets from dusk to dawn, quieter in rain
+      if(!S.autumnLife)return;
+      if(!N.suzu)N.suzu=Array.from({length:7},(_,i)=>{const dist=.3+rand()*.7;return{pan:rand()*1.6-.8,f:4300+rand()*700,
+        rate:40+rand()*20,len:.35+rand()*.25,gap:.45+rand()*.7,next:0,th:i/7,amp:.004+.022*dist*dist};});
+      const nightAmt=(1-sstep(.21,.25,tod)+sstep(.74,.8,tod))*(1-.6*cur.rain);
+      for(const c of N.suzu){
+        if(c.next<t)c.next=t+rand()*2;
+        if(c.next<t+.25){
+          if(c.th<nightAmt*.999){const n=2+Math.floor(rand()*4);for(let i=0;i<n;i++)c.next+=suzu(c,c.next)+c.gap*(.8+.4*rand());c.next+=1+rand()*3;}
+          else c.next+=1+rand()*2;
+        }
+      }
+    }],
+    [55,({t,step,w})=>{
+      // dry leaves: a rustle bed (fixed loop offsets) and skitter grains, both following the gusts, quiet when wet
+      if(!S.autumnLife){if(N.leafBed)for(const g of N.leafBed)g.gain.setTargetAtTime(0,t,.3);return;}
+      if(!N.leafBed)N.leafBed=[[-.5,1.3],[.5,2.9]].map(([pan,off])=>{const s=AC.createBufferSource();s.buffer=M.white;s.loop=true;s.start(0,off);
+        const p=AC.createStereoPanner();p.pan.value=pan;const g=gain(0);
+        chain(s,p,filt('highpass',1600),filt('bandpass',3400,.8),g,M.bus.blossoms);return g;});
+      const gst=sstep(.5,1.3,w),wet=1-cur.rain*.8;
+      for(const g of N.leafBed)g.gain.setTargetAtTime((.002+.028*gst*gst)*wet*(.7+.6*rand()),t,.12);
+      let k=(.6+24*gst*gst)*wet*step;
+      while(k>0){if(rand()<k){const tt=t+rand()*step,a=(.01+.025*rand())*wet,n=1+Math.floor(rand()*4);
+        for(let i=0;i<n;i++)burst(tt+i*(.012+rand()*.03),M.white,'bandpass',2200+rand()*4000,1.4,a*(1-i*.15),.008+rand()*.03,rand()*1.6-.8,M.bus.blossoms,rand);}
+        k-=1;}
+    }],
     [60,({t})=>{
       // the temple bell at dusk: a slow series of strikes while the lanterns are being lit
       if(tod<.7)N.bellCount=0;
       if(tod>.762&&tod<.81&&N.bellCount<7&&t>N.bellNext){bell(t+.05);N.bellCount++;N.bellNext=t+16+rand()*10;}
+    }],
+    [70,({t,step})=>{
+      // autumn dusk: a deer calls once or twice from far across the valley (at least once each dusk), sometimes answered
+      if(!S.autumnLife)return;
+      if(!N.deerIn){
+        N.deerIn=gain(1);const lp=filt('lowpass',2200);N.deerIn.connect(lp);lp.connect(gain(.3)).connect(M.bus.deer);
+        const sr=AC.sampleRate,ir=AC.createBuffer(2,sr*3.5,sr);
+        for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<d.length;i++)d[i]=(rand()*2-1)*Math.pow(1-i/d.length,3);}
+        const cv=AC.createConvolver();cv.buffer=ir;lp.connect(cv);chain(cv,gain(.6),M.bus.deer);
+        N.deerNext=0;N.deerCount=0;
+      }
+      if(tod<.7){N.deerCount=0;return;}
+      if(tod>.735&&tod<.83&&cur.rain<.3&&N.deerCount<2&&t>N.deerNext&&(rand()<.03*step||(tod>.8&&!N.deerCount))){
+        const pan=rand()*1.2-.6;deer(t+.05,pan,.055);N.deerCount++;N.deerNext=t+25+rand()*20;
+        if(rand()<.35)deer(t+8+rand()*4,-pan*.8,.028);
+      }
     }]]
 };
 })();
