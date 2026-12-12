@@ -1,4 +1,6 @@
+float skyCl=0.; // how much cloud sky() drew over its last pixel (0 clear .. 1), for overlays such as the lake's rainbow
 vec3 sky(vec2 q){
+  skyCl=0.;
   float t=clamp((q.y-hy)/(1.-hy),0.,1.);
   vec3 c=mix(skyH,skyZ,pow(t,.7));
   // glow around sun
@@ -36,11 +38,12 @@ vec3 sky(vec2 q){
       vec3 day=mix(vec3(.78,.82,.9),vec3(1.),step(top,d-.02));
       vec3 cc=mix(vec3(.10,.11,.19),day,dayAmt);
       cc=mix(cc,vec3(1.,.62,.45)*.95,twi*.65*(1.-step(top,d-.02)*.4));
-      cc=cc*(1.-uDark*.55)+uFlash*.45;c=mix(c,cc,m*(.75+.15*fk));
+      cc=cc*(1.-uDark*.55)+uFlash*.45;c=mix(c,cc,m*(.75+.15*fk));skyCl=max(skyCl,m);
     }
   }
   // overcast blanket
   vec3 oc=mix(vec3(.07,.08,.11),vec3(.52,.55,.6),dayAmt)*(1.-uDark*.45)+uFlash*.5;
   c=mix(c,oc,smoothstep(.55,1.,uCov)*smoothstep(hy,hy+.4,q.y)*.8);
+  skyCl=max(skyCl,smoothstep(.55,1.,uCov)*smoothstep(hy,hy+.4,q.y));
   return c;
 }

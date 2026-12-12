@@ -5,6 +5,7 @@
       "name": "Mountain lake",
       "default": "summer",
       "seasons": [
+        "spring",
         "summer",
         "autumn",
         "winter"

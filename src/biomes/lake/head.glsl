@@ -1,7 +1,8 @@
-// Mountain lake biome. Seasons: uSeason 0 summer, 1 autumn, 2 winter.
+// Mountain lake biome. Seasons: uSeason 0 summer, 1 autumn, 2 winter, 3 spring.
 // autumn geese: (progress 0..1 across the screen, height above the horizon, direction +1 = to the right, birds; 0 = none)
 uniform vec4 uGeese;
-bool WIN, AUT; // season, set from uSeason in biomeSetup()
+uniform float uBow; // spring: rainbow strength, 0..1, from JS (only as a shower clears)
+bool WIN, AUT, SPR; // season, set from uSeason in biomeSetup()
 
 // tiered pine: returns 1 inside
 float pine(vec2 q,vec2 b,float h,float w,float id,float swayAmt){
@@ -19,10 +20,11 @@ float midH(float x){return hy+.035+.12*fbm1(x*2.6+40.);}
 float shoreY(float x){return .05+.02*fbm1(x*7.+5.);} // top of the near bank
 
 void biomeSetup(){
-  WIN=uSeason>1.5; AUT=uSeason>.5&&uSeason<1.5;
+  WIN=uSeason>1.5&&uSeason<2.5; AUT=uSeason>.5&&uSeason<1.5; SPR=uSeason>2.5;
   hy=aspect<1.?.42:.36;
 }
 void biomeLight(){
   if(AUT){L*=vec3(1.03,1.,.94);L=mix(L,vec3(1.12,.74,.5),twi*.2);} // autumn: warmer light, richer golden hour
   if(WIN){skyH=mix(skyH,vec3(dot(skyH,vec3(.33)))*vec3(.92,.97,1.08),.35);L*=vec3(.96,.98,1.04);}
+  if(SPR){skyH=mix(skyH,vec3(.84,.90,.96)*(.3+.7*dayAmt),.2*dayAmt);L*=vec3(.99,1.01,.99);} // spring: soft, fresh light
 }

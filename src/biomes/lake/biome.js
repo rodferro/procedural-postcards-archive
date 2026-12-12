@@ -1,4 +1,4 @@
-// ---------- biome: mountain lake (summer, autumn and winter) ----------
+// ---------- biome: mountain lake (spring, summer, autumn and winter) ----------
 // Everything lake-specific lives inside this function; the engine only sees the descriptor it returns.
 BIOMES.lake=(()=>{
 // Everything that differs by season lives here instead of in scattered booleans. id is the shader's uSeason.
@@ -8,8 +8,13 @@ BIOMES.lake=(()=>{
 // windBoost: extra wind level per unit of precipitation; water: lapping level; birds: songbird rate;
 // crickets: 0/1; cricketN: how many of the 7 crickets can sing; trills: tree-cricket level; cold: crickets slow
 // down with the evening temperature (Dolbear's law); fire: [base, extra after dark] for the cabin fire, or 0.
-// autumnLife: leaf rustle, geese honks and the owl.
+// autumnLife: leaf rustle, geese honks and the owl. springLife: meltwater, a cuckoo, a woodpecker, peepers at night.
+// spring weather: showers come and go all day (next: the odds by time of day), and a downpour has no lightning
+const SHOWERS={clear:[['clear',.4],['cloudy',.6]],cloudy:[['clear',.3],['cloudy',.15],['rain',.55]],rain:[['cloudy',.75],['rain',.15],['storm',.1]],storm:[['rain',1]]};
 const seasons={
+  spring:{id:3,menu:'Spring',label:'Spring thaw',names:{rain:'Showers',storm:'Downpour'},snow:false,ice:false,lightning:false,windPitch:1,windBoost:0,
+    wx:{rain:{cov:.9,rain:.5,dark:.3},storm:{cov:1,rain:.8,dark:.45}},next:()=>SHOWERS,
+    water:1,birds:1.6,crickets:0,cricketN:7,trills:0,cold:false,fire:0,autumnLife:false,springLife:true},
   summer:{id:0,menu:'Summer',label:'Mountain lake',names:{},snow:false,ice:false,lightning:true,windPitch:1,windBoost:0,water:1,birds:1,
     crickets:1,cricketN:7,trills:1,cold:false,fire:0,autumnLife:false},
   autumn:{id:1,menu:'Autumn',label:'Autumn cabin',names:{},snow:false,ice:false,lightning:true,windPitch:1,windBoost:0,water:1,birds:.5,
@@ -109,11 +114,69 @@ function autumnTick({t,step,w,calm}){
   }
 }
 
+// spring sounds, built on first use (so the other seasons' seeded streams are unchanged): trickling meltwater from the
+// falls on the right (two noise bands with a babbling level, and drips), a distant cuckoo and a woodpecker drumming
+// by day, and spring peepers at night, each on its own persistent voice (retriggered, no nodes per peep)
+function cuckoo(t0,pan,amp){
+  const{o,g}=voice(pan);const f=640+rand()*80,n=4+Math.floor(rand()*7);let t=t0;
+  for(let i=0;i<n;i++){
+    for(const[ff,d]of[[f,.17],[f*.8,.24]]){o.frequency.setValueAtTime(ff*1.02,t);o.frequency.linearRampToValueAtTime(ff*.98,t+d);
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+.03);g.gain.setValueAtTime(amp*.8,t+d-.04);g.gain.linearRampToValueAtTime(0,t+d);t+=d+.1;}
+    t+=.35+rand()*.15;}
+  o.start(t0);o.stop(t+.05);
+}
+function woodpecker(t0,pan){
+  const n=14+Math.floor(rand()*8),rate=16+rand()*6,f=1200+rand()*600;let t=t0;
+  for(let i=0;i<n;i++){burst(t,M.white,'bandpass',f,2.5,.45*(1-i/n*.5),.04,pan,M.bus.birds,rand);t+=1/rate*(1+i*.012);}
+}
+// spring rainbow: wet follows the rain up at once and decays over ~25 s, so the bow shows only while the rain has
+// nearly stopped after a real shower (never as one starts). Live it is tracked frame by frame; an export (frames
+// rendered in any order) recomputes it from the scripted rain.
+const BOW_TAU=25;let wet=0,wetT=null,exA=null,exStep=.1;
+const bowOf=(w,r)=>{const s=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};return s(.08,.25,w)*(1-s(.03,.12,r));};
+function bowAt(t){
+  if(VIDEO&&exA){const R=exA.rain,i=Math.min(R.length-1,Math.floor(t/exStep));let w=0;
+    for(let j=i;j>=0&&(i-j)*exStep<BOW_TAU*5;j--)w=Math.max(w,R[j]*Math.exp(-(t-j*exStep)/BOW_TAU));
+    return bowOf(w,R[i]);}
+  const dt=wetT===null?0:Math.min(1,Math.max(0,t-wetT));wetT=t;
+  wet=Math.max(cur.rain,wet*Math.exp(-dt/BOW_TAU));return bowOf(wet,cur.rain);
+}
+function springTick({t,step,day,calm}){
+  if(!S.springLife){if(N.melt)for(const v of N.melt)v.g.gain.setTargetAtTime(0,t,.5);return;}
+  if(!N.melt){
+    N.melt=[[2200,1,.45,.9],[4200,1.4,.6,2.3]].map(([f,Q,pan,off])=>{const s=AC.createBufferSource();s.buffer=M.white;s.loop=true;s.start(0,off);
+      const p=AC.createStereoPanner();p.pan.value=pan;const bp=filt('bandpass',f,Q),g=gain(0);chain(s,p,bp,g,M.bus.water);return{g,bp,f};});
+    N.peep=Array.from({length:8},(_,i)=>{const o=AC.createOscillator(),g=gain(0),p=AC.createStereoPanner(),dist=.3+rand()*.7;
+      p.pan.value=rand()*1.6-.8;chain(o,g,p,M.bus.insects);o.start();
+      return{o,g,f:2700+rand()*500,period:.8+rand()*.6,next:0,th:i/8,amp:.006+.03*dist*dist};});
+    N.cuckooNext=0;N.woodNext=0;
+  }
+  for(const v of N.melt){v.g.gain.setTargetAtTime(.012*(.5+rand()),t,.05+.08*rand());v.bp.frequency.setTargetAtTime(v.f*(.85+.3*rand()),t,.1);}
+  let k=5*step;while(k>0){if(rand()<k)burst(t+rand()*step,M.white,'bandpass',3000+rand()*3000,4,.006+rand()*.01,.01,.4+rand()*.3,M.bus.water,rand);k-=1;}
+  // the cuckoo calls through the morning, the woodpecker now and then by day; both quiet in rain
+  const morn=sstep(.24,.3,tod)*(1-sstep(.55,.65,tod));
+  if(t>N.cuckooNext){N.cuckooNext=t+20+rand()*40;if(rand()<(.3+.7*morn)*day*calm)cuckoo(t+.05,rand()*1.2-.6,.03);}
+  if(t>N.woodNext){N.woodNext=t+(day>.5?18+rand()*35:5);if(rand()<.85*day*calm)woodpecker(t+.05,rand()*1.4-.7);}
+  // spring peepers from dusk to dawn, a ringing chorus of short rising whistles
+  const nightAmt=(1-sstep(.2,.26,tod)+sstep(.77,.83,tod))*(1-cur.rain*.4);
+  for(const c of N.peep){
+    if(c.next<t)c.next=t+rand()*c.period;
+    while(c.next<t+step){
+      if(c.th<nightAmt*.999){const t0=c.next;
+        c.o.frequency.setValueAtTime(c.f*.86,t0);c.o.frequency.linearRampToValueAtTime(c.f,t0+.05);
+        c.g.gain.setValueAtTime(0,t0);c.g.gain.linearRampToValueAtTime(c.amp,t0+.012);c.g.gain.linearRampToValueAtTime(0,t0+.065);}
+      c.next+=c.period*(.9+.2*rand());
+    }
+  }
+}
+
 return {
   id:'lake',name:'Mountain lake', // id: hash token, --biome and opts.biome; name: Biome menu
   seasons,defaultSeason:'summer',
-  uniformNames:['uGeese'],
-  setUniforms(t){gl.uniform4fv(U.uGeese,season==='autumn'&&(VIDEO||!reduce)?geeseAt(crossing(t),t):[0,0,0,0]);},
+  uniformNames:['uGeese','uBow'],
+  setUniforms(t){gl.uniform4fv(U.uGeese,season==='autumn'&&(VIDEO||!reduce)?geeseAt(crossing(t),t):[0,0,0,0]);
+    gl.uniform1f(U.uBow,season==='spring'?bowAt(t):0);},
+  exportReady(A,step){exA=A;exStep=step;},
   // live page, every frame: schedule geese crossings
   frame(t){
     tNow=t;
@@ -200,6 +263,7 @@ return {
         fc-=1;}
       if(rand()<fireAmt*.22*step)burst(t+rand()*step,M.white,'bandpass',900,1.5,.2*fireAmt,.05,.3,M.bus.fire,rand);
     }],
-    [80,x=>{if(S.autumnLife)autumnTick(x);}]]
+    [80,x=>{if(S.autumnLife)autumnTick(x);}],
+    [85,x=>springTick(x)]]
 };
 })();

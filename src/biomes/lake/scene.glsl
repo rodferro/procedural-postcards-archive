@@ -40,8 +40,8 @@ vec3 biomeScene(vec2 q){
   // autumn dawn mist: a low band over the lake and the far shore's tree line, thickest around sunrise and gone
   // by late morning; rain and strong wind clear it. Drawn after the water so it isn't reflected.
   float med=0.,fgA=0.; // mist for the lighting pass's shafts, and where the foreground blocks them (pines, cabin)
-  if(AUT){
-    float mist=smoothstep(.20,.245,uTod)*(1.-smoothstep(.31,.42,uTod))*(1.-uRain)*(1.-smoothstep(.9,1.4,uWind));
+  if(AUT||SPR){ // spring: a thicker fog that lingers a little later
+    float mist=smoothstep(.20,.245,uTod)*(1.-smoothstep(SPR?.34:.31,SPR?.46:.42,uTod))*(1.-uRain)*(1.-smoothstep(.9,1.4,uWind));
     float my=q.y<hy?exp(-pow((hy-q.y)/.11,2.)):exp(-pow((q.y-hy-.004)/.035,2.));
     med=mist*my;
     if(mist*my>.01){
@@ -67,6 +67,11 @@ vec3 biomeScene(vec2 q){
       if(AUT){ // straw-colored grass with darker stems
         gc=mix(vec3(.46,.38,.18),vec3(.62,.52,.26),step(.6,hash21(vec2(colx,floor(q.y*H*.5)))));
         if(hash21(vec2(colx,7.)+uSeed)>.84) gc=vec3(.34,.25,.12);
+      }
+      if(SPR){ // spring: fresh grass and wildflowers along the bank
+        gc=mix(vec3(.16,.30,.12),vec3(.28,.44,.18),step(.6,hash21(vec2(colx,floor(q.y*H*.5)))));
+        float fh=hash21(floor(q*H)+5.1);
+        if(fh>.94&&q.y>shore-.01) gc=fh>.985?vec3(.95,.92,.98):fh>.97?vec3(.96,.82,.24):vec3(.62,.46,.86);
       }
       if(q.y<shore-.012) gc=vec3(.10,.09,.08);
       col=gc*L*.9;

@@ -26,6 +26,7 @@ window.__video=(DUR=600,opts={})=>{
     A.drift.push(i?A.drift[i-1]+A.wind[i-1]*STEP:0);
     if(S.lightning&&nm==='storm'&&c.rain>.8&&rnd()<STEP*.12)bolts.push(t);}
   const at=(a,t)=>{const x=t/STEP,i=Math.min(N-2,Math.floor(x)),u=x-i;return a[i]*(1-u)+a[i+1]*u;};
+  B.exportReady?.(A,STEP); // the biome may read the scripted weather (lake spring: the rainbow after a shower)
   const flashAt=t=>{let f=0;for(const b of bolts){if(t>=b)f=Math.max(f,Math.exp(-(t-b)*9));if(t>=b+.15)f=Math.max(f,.8*Math.exp(-(t-b-.15)*9));}return Math.min(1,f);};
   const b64=u8=>{let s='';for(let i=0;i<u8.length;i+=32768)s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));return btoa(s);};
   let px=null;

@@ -92,7 +92,7 @@ def video_call(args):
     if args.biome != DEFAULT_BIOME:
         opts = {"biome": args.biome, "season": s}
     else:
-        opts = {"season": s} if s == "autumn" else {"winter": s == "winter"}
+        opts = {"season": s} if s in ("autumn", "spring") else {"winter": s == "winter"}
     if args.plan:
         opts["plan"] = args.plan
     if args.tod_start != 0.19:
