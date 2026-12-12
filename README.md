@@ -140,6 +140,18 @@ Measured chapters: 0:00 before dawn, lanterns lit, bell crickets, 0:36 sunrise a
 
 This is the last episode made with the WebGL version.
 
+## Regression check
+
+Changes that should leave existing seasons untouched (refactors, a new season, audio work) are checked against a reference build: `tools/check.py` records, for every biome and season, hashes of 48 export frames across the scripted day (16:9 and portrait, lighting on) plus 6 with lighting off, and a 60 s soundtrack; `tools/cmp.py` compares two recordings. Frames must match exactly; soundtracks may differ by 1 LSB on a few dozen samples (float rounding inside Chromium). From `tools/`, with the venv active (each recording takes about a minute per season):
+
+```sh
+python3 check.py /tmp/ref.json --rev HEAD   # the committed build (or a tag, e.g. --rev ep04)
+python3 check.py /tmp/new.json              # the working tree (rebuilds dist/ first)
+python3 cmp.py /tmp/ref.json /tmp/new.json  # lists differences; exits 1 if any
+```
+
+`--only japan-spring,lake-winter` limits a recording to some seasons; a season the reference build doesn't have yet is skipped.
+
 ## Ideas for later
 
 - Slow sustained chords whose key/mode follows time of day
