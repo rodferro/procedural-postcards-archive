@@ -153,6 +153,8 @@ python3 cmp.py /tmp/ref.json /tmp/new.json  # lists differences; exits 1 if any
 
 `--only japan-spring,lake-winter` limits a recording to some seasons; a season the reference build doesn't have yet is skipped.
 
+Live audio load: `python3 audio_bench.py rev:HEAD dist` compares the audio thread's CPU time and node work of two builds playing the same scene (`--scene`, `--wx`, `--tod`), and `--mode buses` finds which mixer bus costs the most (see its `--help`).
+
 ## Ideas for later
 
 - Slow sustained chords whose key/mode follows time of day
