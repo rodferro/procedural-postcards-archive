@@ -61,6 +61,17 @@ function hiyodori(t0,pan,amp){
 }
 // a bubble or drip from the stream: a short sine rising in pitch
 function bubble(t0,pan,f,amp,dest){
+  if(!OFF){ // live: a pooled sine voice (see poolVoice), so the stream and the rain on the pond create no nodes
+    dest.__pid=dest.__pid||++poolId;
+    const p=poolVoice('bubble'+dest.__pid,t0,()=>{const o=AC.createOscillator(),g=gain(0),pn=AC.createStereoPanner();
+      chain(o,g,pn,dest);o.start();return{o,g,pn};});
+    if(!p)return;
+    const ts=Math.max(p.until,t0-.01);
+    p.pn.pan.setValueAtTime(pan,ts);p.o.frequency.setValueAtTime(f,t0);p.o.frequency.linearRampToValueAtTime(f*(1.4+rand()*.5),t0+.03);
+    p.g.gain.setValueAtTime(0,t0);p.g.gain.linearRampToValueAtTime(amp,t0+.004);p.g.gain.exponentialRampToValueAtTime(.0001,t0+.05);
+    p.g.gain.setValueAtTime(0,t0+.055);p.until=t0+.06;
+    return;
+  }
   const v=tone(pan,dest,0);v.f(f,t0);v.f(f*(1.4+rand()*.5),t0+.03,true);
   v.g.gain.setValueAtTime(0,t0);v.g.gain.linearRampToValueAtTime(amp,t0+.004);v.g.gain.exponentialRampToValueAtTime(.0001,t0+.05);
   v.start(t0,t0+.06);

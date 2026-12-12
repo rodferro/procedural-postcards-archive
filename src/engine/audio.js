@@ -76,7 +76,35 @@ function initAudio(ctx){
   AC=ctx||new (window.AudioContext||window.webkitAudioContext)();
   for(const[,f]of[...AUDIO_INIT,...B.audioInit].sort((a,b)=>a[0]-b[0]))f();
 }
-function burst(t0,buf,type,f,Q,amp,dur,pan,dest,r=rand){const s=AC.createBufferSource();s.buffer=buf;const b=filt(type,f,Q);
+// Live, one-shot sounds come from pools of persistent voices retriggered by automation, not a new chain of nodes
+// each: the garden in heavy rain created ~200 nodes a second, which loaded the audio thread enough to crackle on
+// phones. The export (OFF) keeps creating nodes, so episode soundtracks stay identical. Pools live in M (rebuilt
+// with the graph); a pool holds at most POOLN voices, and an event that finds them all busy is dropped.
+const POOLN=12;
+let poolId=0;
+// a free voice for key at t0 (one with nothing scheduled after t0), made by mk if the pool isn't full; or null
+function poolVoice(key,t0,mk){
+  const P=(M.pools||(M.pools={}))[key]||(M.pools[key]=[]);
+  let v=P.find(v=>v.until<=t0);
+  if(!v&&P.length<POOLN){v=mk();v.until=0;P.push(v);}
+  return v||null;
+}
+// one looping noise source per buffer, shared by the burst voices
+const poolSrc=buf=>{const k=buf===M.white?'white':'brown';
+  return (M.poolSrc||(M.poolSrc={}))[k]||(M.poolSrc[k]=(()=>{const s=AC.createBufferSource();s.buffer=buf;s.loop=true;s.start();return s;})());};
+function poolBurst(t0,buf,type,f,Q,amp,dur,pan,dest){
+  dest.__pid=dest.__pid||++poolId;
+  const v=poolVoice((buf===M.white?'w':'b')+type+dest.__pid,t0,()=>{
+    const b=filt(type,f,Q),g=gain(0),p=AC.createStereoPanner();
+    chain(poolSrc(buf),b,g,p,dest);return{b,g,p};});
+  if(!v)return;
+  const ts=Math.max(v.until,t0-.01); // retune while the voice is silent
+  v.b.frequency.setValueAtTime(f,ts);v.b.Q.setValueAtTime(Q||1,ts);v.p.pan.setValueAtTime(pan,ts);
+  v.g.gain.setValueAtTime(amp,t0);v.g.gain.exponentialRampToValueAtTime(.0001,t0+dur);v.g.gain.setValueAtTime(0,t0+dur+.005);
+  v.until=t0+dur+.01;
+}
+function burst(t0,buf,type,f,Q,amp,dur,pan,dest,r=rand){if(!OFF)return poolBurst(t0,buf,type,f,Q,amp,dur,pan,dest);
+  const s=AC.createBufferSource();s.buffer=buf;const b=filt(type,f,Q);
   const g=AC.createGain();g.gain.value=0;const p=AC.createStereoPanner();p.pan.value=pan;
   g.gain.setValueAtTime(amp,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
   s.connect(b).connect(g).connect(p).connect(dest);s.start(t0,r()*3);s.stop(t0+dur+.02);}
@@ -91,6 +119,7 @@ function onBolt(delay=0){ // delay: seconds from now until the flash
   g.gain.setValueCurveAtTime(c,t0,dur);s.connect(lp).connect(g).connect(M.bus.thunder);s.start(t0,rand()*2);s.stop(t0+dur+.1);
 }
 let aAcc=0;
+const LOOK=.08; // live: ticks schedule from this far ahead of the audio clock, so events never land in its past
 // x: the tick context shared by the steps (t, step, wind, w, and what step 0 adds)
 const AUDIO_TICK=[
   [0,x=>{const t=x.t;
@@ -111,7 +140,7 @@ const AUDIO_TICK=[
   [50,({t,step})=>{ // rainLevel: a season's softer (or louder) rain
     let k=(S.snow?0:cur.rain)*14*step*(S.rainLevel??1);while(k>0){if(rand()<k)burst(t+rand()*step,M.white,'bandpass',2500+rand()*2500,2,.04+rand()*.05,.03,rand()*1.8-.9,M.bus.rain);k-=1;}}]];
 function audioTick(dt,wind){
-  if(!AC||!soundOn||(AC.state!=='running'&&!OFF))return;aAcc+=dt;if(aAcc<.1)return;const step=aAcc;aAcc=0;const t=AC.currentTime;
+  if(!AC||!soundOn||(AC.state!=='running'&&!OFF))return;aAcc+=dt;if(aAcc<.1)return;const step=aAcc;aAcc=0;const t=AC.currentTime+(OFF?0:LOOK);
   const x={t,step,wind};
   for(const[,f]of[...AUDIO_TICK,...B.audioTick].sort((a,b)=>a[0]-b[0]))f(x);
 }

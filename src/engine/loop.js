@@ -1,12 +1,15 @@
 // ---------- engine: the live loop ----------
 let last=performance.now(),t0=last;
 let VIDEO=false;
+const MOBILE=matchMedia('(pointer: coarse)').matches||!!navigator.userAgentData?.mobile;
 function frame(now){
   if(VIDEO)return;
   requestAnimationFrame(frame);
   // 30 fps is plenty for this slow scene (and matches the video export). Falling rain moves about 9 canvas
   // pixels per frame at 30 fps, which strobes, so rain and lightning get 60 fps. The -4 ms absorbs rAF jitter.
-  const fast=(cur.rain>.05&&!S.snow)||flash>.02;
+  // On phones (coarse pointer) rain stays at 30 fps: 60 fps doubled the GPU load in exactly the scenes with the most
+  // audio, and the main thread, which schedules the audio, fell behind.
+  const fast=(cur.rain>.05&&!S.snow&&!MOBILE)||flash>.02;
   if(now-last<(fast?1000/60:1000/30)-4)return;
   const dt=Math.min(.1,(now-last)/1000);last=now;
   const t=(now-t0)/1000;
